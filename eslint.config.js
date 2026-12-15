@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'dist-electron', 'release', 'node_modules', 'build'] },
+  { ignores: ['dist', 'src-tauri/target', 'src-tauri/gen', 'node_modules', 'build'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -19,7 +19,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['electron/**/*.ts', 'scripts/**/*.{js,mjs,cjs}', '*.config.{js,ts}', 'tests/**/*.ts'],
+    files: ['scripts/**/*.{js,mjs,cjs}', '*.config.{js,ts}', 'tests/**/*.ts'],
     languageOptions: { globals: globals.node },
   },
   {
@@ -28,7 +28,6 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
     },
   },
-  // The smoke test passes some callbacks into the page, where `document` and `window` exist.
-  { files: ['scripts/smoke.mjs'], languageOptions: { globals: { ...globals.node, document: 'readonly', window: 'readonly' } } },
-  { files: ['scripts/**/*.cjs'], rules: { '@typescript-eslint/no-require-imports': 'off' } },
+  // The end-to-end test passes some callbacks into the page, where browser globals exist.
+  { files: ['scripts/e2e*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 );

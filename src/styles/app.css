@@ -134,8 +134,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; }
   background: linear-gradient(var(--chrome), var(--chrome-2));
   border-bottom: 1px solid var(--border);
 }
-.toolbar.unified { height: 44px; padding-left: 84px; -webkit-app-region: drag; }
-.toolbar.unified button, .toolbar.unified select, .toolbar.unified .tb-group { -webkit-app-region: no-drag; }
+.toolbar.unified { height: 44px; padding-left: 84px; }
 .tb-group { display: flex; align-items: center; gap: 1px; }
 .tb-right { margin-left: auto; }
 .tb-sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }

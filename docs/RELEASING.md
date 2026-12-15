@@ -2,49 +2,41 @@
 
 ## Checklist
 
-1. Update `version` in `package.json` and add an entry to `CHANGELOG.md`.
-2. Run `npm run release:check` (types, lint, build, unit tests, end-to-end smoke test).
-3. Commit, then tag and push: `git tag v1.0.0 && git push --tags`.
-4. The **Release** workflow builds macOS, Windows and Linux installers and
-   attaches them to a draft GitHub release. Check the files, then publish it.
+1. Update `version` in `package.json` and `src-tauri/Cargo.toml`, and add an entry to `CHANGELOG.md`.
+2. Run `npm run release:check`. It covers types, lint, the editor build, unit tests, the Rust tests and the end-to-end test.
+3. Commit, then tag and push: `git tag v1.1.0 && git push origin main --tags`.
+4. The **Release** workflow builds the installers and attaches them to a draft GitHub release:
+   - macOS `.dmg` for Apple silicon and for Intel
+   - Windows `-setup.exe` and `.msi`
+   - Linux `.AppImage`, `.deb` and `.rpm`
+5. Check the draft on the Releases page, then publish it. People download from there.
+
+Build locally with `npm run build`. The installers for your own computer are written to `src-tauri/target/release/bundle/`.
 
 ## Code signing
 
 Without certificates the builds still work, but users see warnings:
-macOS Gatekeeper blocks a non-notarized app downloaded from the internet,
-and Windows SmartScreen warns about an unsigned installer.
+- **macOS:** the app is ad-hoc signed. People must click **Open Anyway** in System Settings ▸ Privacy & Security once.
+- **Windows:** SmartScreen shows "More info ▸ Run anyway".
 
-Add these repository secrets to sign in CI (or set them as environment
-variables for a local `npm run dist:*`):
+Add these repository secrets to sign the builds in CI:
 
 | Platform | Secret | Value |
 |---|---|---|
-| macOS | `CSC_LINK` | base64 of a **Developer ID Application** `.p12` |
-| macOS | `CSC_KEY_PASSWORD` | its password |
-| macOS | `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | notarization (an app-specific password from appleid.apple.com) |
-| Windows | `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` | base64 `.pfx` code-signing certificate and password |
+| macOS | `APPLE_CERTIFICATE` | base64 of a **Developer ID Application** `.p12` |
+| macOS | `APPLE_CERTIFICATE_PASSWORD` | its password |
+| macOS | `APPLE_SIGNING_IDENTITY` | e.g. `Developer ID Application: Your Name (TEAMID)` |
+| macOS | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | for notarization (`APPLE_PASSWORD` is an app-specific password from appleid.apple.com) |
+| Windows | `WINDOWS_CERTIFICATE`, `WINDOWS_CERTIFICATE_PASSWORD` | base64 `.pfx` code-signing certificate and its password |
 
-With the Apple variables set, electron-builder notarizes the app and staples the ticket automatically.
+With the Apple secrets set, the app is signed with the hardened runtime, notarized, and the ticket is stapled.
 
-macOS builds use the hardened runtime with one entitlement
-(`com.apple.security.cs.allow-jit`, required by V8), in `build/entitlements.mac.plist`.
+## Security settings
 
-## Security settings in packaged builds
-
-- **Electron fuses:** `runAsNode`, `NODE_OPTIONS` and `--inspect` are disabled. The app only loads from its `app.asar`, whose integrity is checked at startup.
-- **Renderer:** `contextIsolation`, `sandbox`, no Node integration, and a strict Content-Security-Policy. Navigation and new windows are blocked.
-- **IPC from the page:**
-  - Only accepted from the app's own page, with every argument type-checked.
-  - The page can only read or overwrite files the user chose. That means files picked in an Open/Save dialog, Open Recent, Finder/Explorer, the command line, or the recovery file.
-- **PDF export:** renders in a hidden window with JavaScript off and a CSP that blocks all network access.
-
-## Linux `.deb`
-
-The deb target needs a project homepage. Add `"homepage": "https://…"` to
-`package.json` and add `{ "target": "deb", "arch": ["x64", "arm64"] }` to `build.linux.target`.
+- **Page permissions:** the page can only call GroundUML's own commands and listen for events (`src-tauri/capabilities/default.json`). It has no file-system, shell or network APIs.
+- **File access:** the Rust shell only lets the page read or overwrite files the user chose. That means files picked in an Open or Save dialog, Open Recent, files opened through Finder or Explorer or on the command line, and the recovery file.
+- **Page lockdown:** a strict Content-Security-Policy, frozen JavaScript prototypes, and no navigation away from the app.
 
 ## Auto-update
 
-GroundUML does not update itself. The release builds include the `.blockmap`
-files that `electron-updater` needs, so it can be added later with a publish
-target.
+GroundUML does not update itself yet. Tauri's updater plugin can be added later. It needs a signing key pair, and the release workflow would then publish a `latest.json` file.

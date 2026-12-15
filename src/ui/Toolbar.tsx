@@ -146,7 +146,8 @@ export function Toolbar() {
   const dirty = useProject((s) => s.dirty);
   const unified = isDesktop && isMacLike;
   return (
-    <div className={`toolbar${unified ? ' unified' : ''}`}>
+    // On macOS the toolbar is the title bar: its empty areas move the window.
+    <div className={`toolbar${unified ? ' unified' : ''}`} data-tauri-drag-region={unified || undefined}>
       <div className="tb-group">
         <ToolButton command="file.newProject" icon="newFile" />
         <ToolButton command="file.openProject" icon="open" />
@@ -171,7 +172,7 @@ export function Toolbar() {
       <div className="tb-sep" />
       <ExportButton />
 
-      <div className="tb-title" title={name ?? undefined}>
+      <div className="tb-title" data-tauri-drag-region={unified || undefined} title={name ?? undefined}>
         {name ? (
           <>
             <span className="tb-title-name">{name}</span>

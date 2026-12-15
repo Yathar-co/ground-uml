@@ -1,24 +1,32 @@
-// End-to-end smoke test: launches the built Electron app and drives it like a
-// user — native menus, toolbox, canvas editing, inspector, undo, clipboard,
-// save/open (.mdj), export, auto-recovery. Run `npm run build` first.
+// End-to-end test: runs the built editor (dist/) in the engine of each
+// desktop web view (WebKit: macOS and Linux; Chromium: Windows' WebView2),
+// connected to a stand-in for the Rust shell (see
+// e2e-shell.mjs), and drives it like a user: native menus, toolbox, canvas
+// editing, inspector, undo, clipboard, save/open (.mdj), export, recovery
+// after a crash, and the close prompt. Run `vite build` first.
 //
-//   node scripts/smoke.mjs [screenshot-dir]
+//   node scripts/e2e.mjs [screenshot-dir]
+//   GROUNDUML_E2E_BROWSER=chromium node scripts/e2e.mjs   (default: webkit)
 //
 // Set GROUNDUML_MDJ_SAMPLES to a folder of StarUML .mdj files to also open
 // one of them and check that it renders.
 
-import { _electron as electron } from 'playwright-core';
-import { createRequire } from 'node:module';
+import { chromium, webkit } from 'playwright-core';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { FakeShell } from './e2e-shell.mjs';
 
-const require = createRequire(import.meta.url);
-const electronPath = require('electron');
-const shotDir = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'grounduml-smoke-'));
+const root = path.resolve(import.meta.dirname, '..', 'dist');
+const shotDir = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'grounduml-e2e-'));
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'grounduml-profile-'));
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'grounduml-files-'));
 fs.mkdirSync(shotDir, { recursive: true });
+if (!fs.existsSync(path.join(root, 'index.html'))) {
+  console.error('dist/ is missing: run `vite build` first.');
+  process.exit(1);
+}
 
 let failures = 0;
 const check = (cond, msg) => {
@@ -26,34 +34,44 @@ const check = (cond, msg) => {
   if (!cond) failures++;
 };
 
-const launch = () => electron.launch({ executablePath: electronPath, args: ['.'], env: { ...process.env, GROUNDUML_USER_DATA: userData } });
+// Serves dist/ the way the app's custom protocol does.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
+  const file = path.join(root, rel);
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/`;
 
-let app = await launch();
+const engine = process.env.GROUNDUML_E2E_BROWSER === 'chromium' ? chromium : webkit;
+console.log(`Engine: ${engine.name()}`);
+const browser = await engine.launch();
 const errors = [];
-try {
-  let page = await app.firstWindow();
-  const watch = (p) => {
-    p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    p.on('pageerror', (e) => errors.push(e.message));
-  };
-  watch(page);
-  await page.waitForSelector('.app .canvas', { timeout: 15000 });
+/** Starts the app: a new window and a fresh shell process over the same profile. */
+async function launch() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const shell = new FakeShell(userData);
+  await shell.attach(page);
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.waitForSelector('.app', { timeout: 15000 });
+  return { page, shell };
+}
 
-  const clickMenu = (id) =>
-    app.evaluate(({ Menu }, id) => {
-      const item = Menu.getApplicationMenu()?.getMenuItemById(id);
-      if (!item) throw new Error(`menu item ${id} not found`);
-      item.click();
-      return { enabled: item.enabled };
-    }, id);
-  const menuItem = (id) =>
-    app.evaluate(({ Menu }, id) => {
-      const i = Menu.getApplicationMenu()?.getMenuItemById(id);
-      return i ? { enabled: i.enabled, checked: i.checked, label: i.label } : null;
-    }, id);
-  /** Next native Save dialog returns this path. */
-  const answerSave = (file) => app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, file);
-  const answerOpen = (file) => app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, file);
+let { page, shell } = await launch();
+try {
+  await page.waitForSelector('.app .canvas', { timeout: 15000 });
+  const clickMenu = (id) => shell.clickMenu(id);
+  const menuItem = async (id) => shell.menuItem(id);
+  const answerSave = async (file) => shell.answerSave(file);
+  const answerOpen = async (file) => shell.answerOpen(file);
   const settle = (ms = 150) => page.waitForTimeout(ms);
   const nodes = () => page.locator('.diagram-content > g.node[data-view-id]');
   const edges = () => page.locator('.edge-hits path');
@@ -71,7 +89,9 @@ try {
 
   console.log('Shell');
   check((await page.title()) === 'Untitled — GroundUML', `window title is "${await page.title()}"`);
-  const topMenus = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items.map((i) => i.label));
+  await page.waitForFunction(() => true).then(() => settle(300));
+  check(shell.ready, 'the window tells the shell it is ready to be shown');
+  const topMenus = shell.topMenus();
   const expected = ['File', 'Edit', 'Format', 'Model', 'Diagram', 'Tools', 'Window', 'Help'];
   check(expected.every((m) => topMenus.includes(m)), `native menus: ${topMenus.join(', ')}`);
   for (const sel of ['.toolbar', 'aside[aria-label="Model Explorer"]', 'aside[aria-label="Toolbox"]', 'aside[aria-label="Properties"]', '.bottom-panel', '.statusbar']) {
@@ -80,13 +100,6 @@ try {
   check((await page.locator('.tree-row').count()) === 3, 'explorer shows Project ▸ Model ▸ Main');
   check((await menuItem('file.save'))?.enabled === true, 'File ▸ Save is enabled');
   check((await menuItem('edit.undo'))?.enabled === false, 'Edit ▸ Undo is disabled with no history');
-
-  console.log('Security');
-  const refused = await page.evaluate(() => window.groundUML.readFile('/etc/hosts').then(() => 'read', (e) => String(e.message)));
-  check(/only open files you chose/.test(refused), 'the page cannot read files the user did not choose');
-  const refusedWrite = await page.evaluate(() => window.groundUML.saveFile({ path: '/tmp/grounduml-should-not-exist.txt', defaultName: 'x', filters: [], content: 'x' }).then(() => 'written', (e) => String(e.message)));
-  check(/only save to files you chose/.test(refusedWrite) && !fs.existsSync('/tmp/grounduml-should-not-exist.txt'), 'nor write to paths it was not given');
-  check(await page.evaluate(() => typeof window.require === 'undefined' && typeof window.process === 'undefined'), 'no Node.js access in the page');
 
   console.log('Creating elements');
   let box = await canvasBox();
@@ -125,6 +138,24 @@ try {
   await page.mouse.dblclick(orderBox.x + orderBox.width / 2, orderBox.y + 14);
   await typeInline('PurchaseOrder');
   check(await page.isVisible('.tree-label:text-is("PurchaseOrder")'), 'double-click the class name to rename it in place');
+
+  console.log('Text fields and the Edit menu');
+  const nameField = page.locator('aside[aria-label="Properties"] input').first();
+  await nameField.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await clickMenu('edit.copy');
+  await settle();
+  check(shell.clipboard === 'PurchaseOrder', `Edit ▸ Copy in a text field copies its text ("${shell.clipboard}")`);
+  shell.clipboard = 'Draft';
+  await nameField.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await clickMenu('edit.paste');
+  await settle();
+  check((await nameField.inputValue()) === 'PurchaseOrderDraft', `Edit ▸ Paste inserts at the caret ("${await nameField.inputValue()}")`);
+  await nameField.fill('PurchaseOrder');
+  await nameField.press('Enter');
+  await page.keyboard.press('Escape');
+  await settle();
+  check((await nodes().count()) === 3, 'copying text does not touch the diagram');
 
   console.log('Connecting');
   const c = await viewBox('Customer');
@@ -241,13 +272,14 @@ try {
   check(fs.existsSync(mdj), 'File ▸ Save writes the .mdj file');
   const saved = JSON.parse(fs.readFileSync(mdj, 'utf8'));
   check(saved._type === 'Project' && saved.ownedElements[0]._type === 'UMLModel', 'the file is a StarUML-style project tree');
-  check(fs.readFileSync(mdj, 'utf8').includes('"_parent": {\n'), 'elements carry _parent references');
+  check(/"_parent": \{\s*"\$ref"/.test(fs.readFileSync(mdj, 'utf8')), 'elements carry _parent references');
   check(!(await page.textContent('.sb-doc')).includes('Modified'), 'status returns to saved');
 
   console.log('Export');
   await page.click('.tab:has-text("Main")');
   await settle();
   for (const [kind, ext, magic] of [['svg', 'svg', '<?xml'], ['png', 'png', '\x89PNG'], ['pdf', 'pdf', '%PDF'], ['json', 'json', '{']]) {
+    // PDF: the editor hands the diagram's SVG to Rust, which converts it.
     const file = path.join(work, `export.${ext}`);
     await answerSave(file);
     await clickMenu(`file.export:${kind}`);
@@ -257,6 +289,7 @@ try {
   }
   const svgText = fs.readFileSync(path.join(work, 'export.svg'), 'utf8');
   check(svgText.includes('Customer') && svgText.includes('PurchaseOrder'), 'the SVG contains the diagram');
+  check(shell.lastPdfSvg?.includes('PurchaseOrder') && shell.lastPdfSvg.startsWith('<'), 'PDF export sends the diagram as SVG to the Rust converter');
 
   console.log('Unsaved changes, open, recent files');
   await page.locator('.tree-label:text-is("Billable")').click();
@@ -312,14 +345,13 @@ try {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type('Client');
   await page.keyboard.press('Enter');
-  const recovery = path.join(userData, 'recovery', 'autosave.json');
+  const recovery = shell.recoveryFile;
   for (let i = 0; i < 40 && !fs.existsSync(recovery); i++) await settle(100);
   check(fs.existsSync(recovery), 'unsaved changes are written to the recovery file');
   check(errors.length === 0, `no renderer errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
-  app.process().kill('SIGKILL');
-  app = await launch();
-  page = await app.firstWindow();
-  watch(page);
+  // A crash: the window disappears without any cleanup, then the app starts again.
+  await page.close({ runBeforeUnload: false });
+  ({ page, shell } = await launch());
   await page.waitForSelector('.modal:has-text("Recover")', { timeout: 15000 }).catch(() => {});
   check(await page.isVisible('.modal:has-text("Recover")'), 'on the next launch GroundUML offers to recover');
   await page.click('.modal .btn.primary');
@@ -329,29 +361,29 @@ try {
   await page.screenshot({ path: path.join(shotDir, 'recovered.png') });
 
   console.log('Close with unsaved changes');
-  const closed = app.waitForEvent('close').then(() => true);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await shell.requestClose();
   await page.waitForSelector('.modal:has-text("Save changes")', { timeout: 5000 }).catch(() => {});
   check(await page.isVisible('.modal:has-text("Save changes")'), 'closing the window asks to save');
   await page.click('.modal button:has-text("Cancel")');
   await settle();
-  check(await page.isVisible('.app'), 'Cancel keeps the window open');
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-  await page.click('.modal button:has-text("Don\'t Save")').catch(() => {});
-  const didClose = await Promise.race([closed, new Promise((r) => setTimeout(() => r(false), 5000))]);
-  check(didClose === true || app.windows().length === 0, 'Don\'t Save closes the window');
+  check(!shell.closed && shell.calls.includes('cancel_close'), 'Cancel keeps the window open');
+  await shell.requestClose();
+  await page.click('.modal button:has-text("Don\'t Save")');
+  await settle();
+  check(shell.closed, 'Don\'t Save closes the window');
   check(!fs.existsSync(recovery), 'and removes the recovery file');
+  const logged = shell.logs.filter((l) => l.startsWith('error'));
+  check(logged.length === 0, `nothing was written to the error log${logged.length ? `: ${logged.join(' | ')}` : ''}`);
 
   check(errors.length === 0, `no renderer errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
 } catch (err) {
   failures++;
   console.error(err);
 } finally {
-  // A window with unsaved changes would wait for an answer; don't hang the run.
-  await Promise.race([app.close().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
-  try { app.process().kill('SIGKILL'); } catch { /* already gone */ }
+  await browser.close();
+  server.close();
 }
 
 console.log(`\nScreenshots in ${shotDir}`);
-console.log(failures ? `${failures} check(s) failed` : 'All smoke checks passed');
+console.log(failures ? `${failures} check(s) failed` : 'All end-to-end checks passed');
 process.exit(failures ? 1 : 0);

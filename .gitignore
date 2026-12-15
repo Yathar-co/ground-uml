@@ -1,7 +1,8 @@
 node_modules/
 dist/
-dist-electron/
-release/
 .DS_Store
 smoke-screenshots/
 *.log
+src-tauri/target/
+src-tauri/gen/
+e2e-screenshots/

@@ -1,8 +1,8 @@
 // Project files: open, save, import, export, recent files, auto-recovery and
-// the unsaved-changes prompt. Uses the desktop bridge in Electron and falls
+// the unsaved-changes prompt. Uses the desktop bridge in the desktop app and falls
 // back to file inputs, downloads and localStorage in a plain browser.
 
-import type { FileFilter, OpenedFile, RecoveryData } from '../../shared/ipc';
+import type { FileFilter, OpenedFile, RecoveryData } from '../../shared/bridge';
 import { MAX_RECENT } from '../../shared/commands';
 import { insertElements, type Doc } from '../model/core';
 import { allDiagrams, nearestPackage, typeLabel } from '../model/project';
@@ -30,7 +30,7 @@ export const baseName = (p: string | null) => (p ? p.split(/[\\/]/).pop()! : nul
  * Runs `proceed` once the user has dealt with unsaved changes: Save (then
  * proceed), Don't Save (proceed), or Cancel (nothing).
  */
-export function guardUnsaved(action: string, proceed: () => void) {
+export function guardUnsaved(action: string, proceed: () => void, cancelled?: () => void) {
   if (!pj().dirty) return proceed();
   ws().openDialog({
     kind: 'confirm',
@@ -39,9 +39,10 @@ export function guardUnsaved(action: string, proceed: () => void) {
     confirmLabel: 'Save',
     secondaryLabel: "Don't Save",
     onConfirm: () => {
-      void save().then((ok) => { if (ok) proceed(); });
+      void save().then((ok) => { if (ok) proceed(); else cancelled?.(); });
     },
     onSecondary: proceed,
+    onCancel: cancelled,
   });
 }
 
@@ -252,7 +253,7 @@ export async function exportAs(kind: ExportKind) {
         const png = await svgToPngBase64(image, 2);
         saved = await writeExport(`${name}.png`, [{ name: 'PNG Image', extensions: ['png'] }], png, 'image/png', true);
       } else if (desktop) {
-        saved = (await desktop.exportPdf(image.svg, image.width, image.height, `${name}.pdf`))?.path ?? null;
+        saved = (await desktop.exportPdf(image.svg, `${name}.pdf`))?.path ?? null;
       }
     }
     if (saved) ws().log(`Exported ${baseName(saved)}.`);
@@ -345,7 +346,7 @@ export function installCloseHandler(): () => void {
     guardUnsaved('Closing the window', () => {
       clearRecovery();
       desktop!.confirmClose();
-    });
+    }, () => desktop!.cancelClose());
   });
   const offOpen = desktop?.onOpenPath((path) => openPath(path));
   return () => {

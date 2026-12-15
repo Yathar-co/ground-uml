@@ -174,6 +174,9 @@ function isFlagOn(flag: 'showVisibility' | 'suppressAttributes' | 'suppressOpera
   return flag === 'showVisibility' ? views.every((v) => v.showVisibility !== false) : views.every((v) => !!v[flag]);
 }
 
+/** Edit commands that act on the focused text field instead of the diagram. */
+const TEXT_EDIT_COMMANDS = new Set(['edit.undo', 'edit.redo', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.selectAll', 'edit.delete']);
+
 /** While a text field has focus, edit commands act on the text. */
 function textOrDiagram(action: string, diagramAction: () => void) {
   if (typeof document !== 'undefined' && isTextEditingTarget(document.activeElement)) {
@@ -351,6 +354,8 @@ export function isEnabled(id: string): boolean {
   if (id.startsWith(EXPORT_PREFIX)) return canExport(id.slice(EXPORT_PREFIX.length) as ExportKind);
   if (id.startsWith(RECENT_PREFIX)) return isDesktop && Number(id.slice(RECENT_PREFIX.length)) < s.recent.length;
   if (id in FEATURE_COMMANDS) return !!doc && featureKindsFor(sel ? doc.elements[sel] : undefined).includes(FEATURE_COMMANDS[id]);
+  // In a text field the Edit commands act on the text (see textOrDiagram).
+  if (TEXT_EDIT_COMMANDS.has(id) && typeof document !== 'undefined' && isTextEditingTarget(document.activeElement)) return true;
   switch (id) {
     case 'file.closeProject':
     case 'file.save':

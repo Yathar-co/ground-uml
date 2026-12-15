@@ -1,52 +1,67 @@
 # GroundUML
 
-A desktop UML modelling application built with Electron, React, TypeScript and SVG rendering.
-It reads and writes StarUML-compatible `.mdj` project files.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design.
+A fast, lightweight desktop UML modelling application for macOS, Windows and
+Linux. It reads and writes StarUML-compatible `.mdj` project files.
 
-## Run
+The native side is written in Rust ([Tauri](https://tauri.app)). The diagram
+editor is React + TypeScript drawn as SVG in the system's own web view, so the
+download is about 3 MB instead of the 100+ MB of a bundled browser.
+
+## Download
+
+Get the installer for your computer from the project's **Releases** page:
+
+| Your computer | File |
+|---|---|
+| Mac with Apple silicon (M1 or newer) | `GroundUML_<version>_aarch64.dmg` |
+| Mac with an Intel processor | `GroundUML_<version>_x64.dmg` |
+| Windows 10 or 11 | `GroundUML_<version>_x64-setup.exe` |
+| Linux | `GroundUML_<version>_amd64.AppImage`, or the `.deb` for Debian/Ubuntu |
+
+**First launch on macOS:** until the app is signed with an Apple Developer ID,
+macOS says it cannot check the app. Open **System Settings ▸ Privacy &
+Security**, scroll down and click **Open Anyway** next to GroundUML (needed once).
+
+**First launch on Windows:** until the installer is code-signed, SmartScreen may
+show "Windows protected your PC". Click **More info ▸ Run anyway**.
+
+Windows 10/11 already include the WebView2 runtime; if a machine lacks it, the
+installer downloads it. Linux needs WebKitGTK 4.1 (preinstalled on current
+Ubuntu, Fedora and Debian desktops).
+
+## Build from source
+
+Needs Node.js 22+ and Rust (via [rustup](https://rustup.rs)). On Linux, also the
+[Tauri system packages](https://tauri.app/start/prerequisites/).
 
 ```bash
 npm install
-node node_modules/electron/install.js   # only if npm skipped Electron's binary download
-npm run dev                  # Electron with hot reload
-npm run build && npm start   # production build
-npm run dev:web              # renderer only, in a browser, with an in-window menu bar
+npm run dev        # the desktop app with live reload
+npm run dev:web    # the editor alone in a browser (menu bar drawn in the window)
+npm run build      # installers for this computer, in src-tauri/target/release/bundle/
 ```
 
 ## Test
 
 ```bash
-npm test                              # unit tests: model, notation, commands, MDJ reader/writer
-npm run build && npm run test:smoke   # drives the real Electron app end to end (67 checks)
-npm run lint                          # ESLint, including React's rules of hooks
+npm test             # editor unit tests: model, notation, commands, MDJ reader/writer, robustness
+npm run test:rust    # Rust shell tests: file access rules, atomic saves, recovery, menus, PDF export
+npm run test:e2e     # drives the built editor in WebKit like a user (about 65 checks)
+npm run lint         # ESLint, including React's rules of hooks
+npm run release:check   # all of the above
 ```
 
-Both suites also accept real StarUML files. Point `GROUNDUML_MDJ_SAMPLES` at a folder of `.mdj` files:
+Set `GROUNDUML_MDJ_SAMPLES` to a folder of real StarUML `.mdj` files:
 
 - `npm test` then checks that each file reads and writes back to identical JSON.
-- The smoke test opens one of the files and renders it.
-
-## Package
-
-```bash
-npm run dist:mac     # .dmg + .zip for Apple silicon and Intel
-npm run dist:win     # NSIS installers (x64, arm64)
-npm run dist:linux   # AppImage (x64, arm64)
-npm run icon         # re-render build/icon.png from build/icon.svg
-```
-
-Installers are written to `release/`. Without a Developer ID certificate the
-macOS app is ad-hoc signed: it runs on the Mac that built it, but other Macs
-will warn about it until it is signed and notarized. See
-[docs/RELEASING.md](docs/RELEASING.md) for signing, notarization and CI releases.
+- `npm run test:e2e` opens one of them and renders it.
 
 ## Troubleshooting
 
 Help ▸ Show Log Files opens the log folder:
-- `~/Library/Application Support/GroundUML/logs` on macOS
-- `%APPDATA%\GroundUML\logs` on Windows
-- `~/.config/GroundUML/logs` on Linux
+- `~/Library/Application Support/app.grounduml.desktop/logs` on macOS
+- `%APPDATA%\app.grounduml.desktop\logs` on Windows
+- `~/.local/share/app.grounduml.desktop/logs` on Linux
 
 Unsaved work is kept in `recovery/autosave.json` in the same folder and offered
 again on the next launch.
@@ -78,7 +93,7 @@ again on the next launch.
 - New, Open, Open Recent, Save and Save As, with atomic writes.
 - Import of `.mdj` fragments.
 - Prompts for unsaved changes when creating a new project, opening another or closing.
-- Auto-recovery after a crash, and files opened from Finder/Explorer or the Dock.
+- Auto-recovery after a crash, and files opened from Finder, Explorer or the Dock.
 
 **Export.** PNG (2×), SVG, PDF (sized to the diagram), the model as JSON, and `.mdj`.
 

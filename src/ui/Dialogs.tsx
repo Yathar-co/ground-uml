@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { COMMANDS } from '../../shared/commands';
 import { buildMenuTemplate, type MenuNode } from '../../shared/menu';
-import type { AppInfo } from '../../shared/ipc';
+import type { AppInfo } from '../../shared/bridge';
 import { formatAccelerator, PLAIN_SHORTCUTS } from '../app/keymap';
 import { getAppInfo, menuPlatform } from '../shell/bridge';
 import { useWorkspace } from '../store/workspaceStore';
@@ -67,9 +67,8 @@ function AboutDialog({ onClose }: { onClose: () => void }) {
           <p className="about-text">A desktop UML modelling application for structural and behavioural diagrams, with .mdj project files.</p>
           {info && (
             <dl className="about-meta">
-              <dt>Electron</dt><dd>{info.versions.electron}</dd>
-              <dt>Chromium</dt><dd>{info.versions.chrome}</dd>
-              <dt>Node.js</dt><dd>{info.versions.node}</dd>
+              {info.versions.tauri && <><dt>Tauri</dt><dd>{info.versions.tauri}</dd></>}
+              {info.versions.webview && <><dt>Web view</dt><dd>{info.versions.webview}</dd></>}
               <dt>Platform</dt><dd>{info.platform}{info.arch ? ` (${info.arch})` : ''}</dd>
             </dl>
           )}

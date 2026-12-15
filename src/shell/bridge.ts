@@ -1,15 +1,12 @@
-// Access to the desktop shell. In Electron the preload script provides
-// `window.groundUML`; in a plain browser (dev:web) a minimal shim is used so the
-// UI still runs, with the menu bar drawn inside the window instead.
+// Access to the desktop shell. In the desktop app the Rust (Tauri) shell
+// provides it; in a plain browser (dev:web) there is none, the UI still runs,
+// and the menu bar is drawn inside the window instead.
 
-import type { AppInfo, DesktopBridge } from '../../shared/ipc';
+import type { AppInfo, DesktopBridge } from '../../shared/bridge';
 import type { Platform } from '../../shared/menu';
+import { createTauriBridge, inTauri } from './tauri';
 
-declare global {
-  interface Window { groundUML?: DesktopBridge }
-}
-
-export const desktop: DesktopBridge | null = typeof window !== 'undefined' ? window.groundUML ?? null : null;
+export const desktop: DesktopBridge | null = inTauri() ? createTauriBridge() : null;
 export const isDesktop = !!desktop;
 
 function detectWebMac(): boolean {
@@ -29,7 +26,7 @@ export async function getAppInfo(): Promise<AppInfo> {
     version: __APP_VERSION__,
     platform: 'web',
     arch: '',
-    versions: { electron: '—', chrome: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] ?? '—', node: '—' },
+    versions: {},
   };
 }
 

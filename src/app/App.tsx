@@ -61,10 +61,16 @@ function useDesktopSync() {
       if (s.cursor !== prev.cursor && s.viewports === prev.viewports && s.layout === prev.layout) return;
       sync();
     });
+    // Focus moving into or out of a text field changes what the Edit menu can do.
+    const onFocus = () => queueMicrotask(sync);
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onFocus);
     return () => {
       offCommand?.();
       unsubP();
       unsubW();
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onFocus);
     };
   }, []);
 }
@@ -94,6 +100,9 @@ export function App() {
   useEffect(() => installAutoRecovery(), []);
   // Drop selections and tabs that point at elements removed by undo or delete.
   useEffect(() => useProject.subscribe((s, prev) => { if (s.doc !== prev.doc) useWorkspace.getState().prune(s.doc); }), []);
+
+  // The window starts hidden so it never flashes empty; show it once drawn.
+  useEffect(() => { requestAnimationFrame(() => desktop?.ready()); }, []);
 
   // Start with an untitled project (as desktop modelling tools do), unless
   // there is unsaved work to recover from a previous session.

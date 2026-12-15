@@ -1,5 +1,6 @@
-# Checks every push and pull request: types, lint, unit tests on all three
-# platforms, then the end-to-end smoke test against the built app on macOS.
+# Checks every push and pull request: the editor (types, lint, unit tests,
+# end-to-end test in WebKit) and the Rust shell (Clippy, tests) on all three
+# platforms.
 name: CI
 
 on:
@@ -11,12 +12,8 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+  editor:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,24 +21,45 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
+      - run: npm run build:web
       - run: npm test
-
-  smoke:
-    needs: test
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: node scripts/smoke.mjs smoke-screenshots
+      - run: npx playwright-core install --with-deps webkit chromium
+      # WebKit is the web view on macOS and Linux; Chromium is WebView2 on Windows.
+      - run: node scripts/e2e.mjs e2e-screenshots
+      - run: node scripts/e2e.mjs e2e-screenshots/chromium
+        env:
+          GROUNDUML_E2E_BROWSER: chromium
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-screenshots
-          path: smoke-screenshots
+          name: e2e-screenshots
+          path: e2e-screenshots
+
+  shell:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      # The shell embeds the built editor, so it must exist before compiling.
+      - run: npx vite build
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
