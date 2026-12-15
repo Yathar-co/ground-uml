@@ -7,6 +7,8 @@ The native side is written in Rust ([Tauri](https://tauri.app)). The diagram
 editor is React + TypeScript drawn as SVG in the system's own web view, so the
 download is about 3 MB instead of the 100+ MB of a bundled browser.
 
+**Website:** https://yathar-co.github.io/ground-uml/ — download links, docs, and the editor running in your browser.
+
 ## Download
 
 Get the installer for your computer from the project's **Releases** page:
@@ -40,6 +42,18 @@ npm run dev        # the desktop app with live reload
 npm run dev:web    # the editor alone in a browser (menu bar drawn in the window)
 npm run build      # installers for this computer, in src-tauri/target/release/bundle/
 ```
+
+## Website
+
+The website (`site/`) and the browser version of the editor are published to GitHub Pages by `.github/workflows/pages.yml` on every push to `main`.
+
+```bash
+npm run build:site      # builds everything into _site/
+npm run site:images     # re-renders the screenshot and social preview from the real editor
+npm run site:example    # regenerates the example project (site/examples/library.mdj)
+```
+
+Pages in `site/*.html` share a head, header and footer from `site/partials/`. The Docs page's keyboard shortcut tables are generated from `shared/commands.ts`.
 
 ## Test
 

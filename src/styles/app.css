@@ -55,9 +55,12 @@
     --panel: #232529;
     --panel-header: #2b2d32;
     --surface: #1d1f22;
-    --canvas: #1b1c1f;
-    --grid-minor: #24262a;
-    --grid-major: #2e3136;
+    /* Diagrams keep a light page in dark mode (as in exports and StarUML):
+       lines, labels and figures are drawn for paper. Slightly dimmed. */
+    --canvas: #e6e7ea;
+    --grid-minor: #dcdee2;
+    --grid-major: #ced1d6;
+    --canvas-drop: #dde6f7;
 
     --border: #3a3d43;
     --border-soft: #31343a;

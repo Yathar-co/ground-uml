@@ -11,6 +11,7 @@ import { buildScene } from '../diagram/render';
 import { descendants, isViewType, refId, removeElems, updateMany } from '../model/core';
 import { addDiagram as addDiagramToDoc, canDelete, diagramOwnerFor, isEdgeView, typeLabel } from '../model/project';
 import { validateModel } from '../model/validation';
+import { DOWNLOAD_URL } from '../../shared/links';
 import { desktop, isDesktop } from '../shell/bridge';
 import { useProject } from '../store/projectStore';
 import { useWorkspace, type PanelKey } from '../store/workspaceStore';
@@ -21,7 +22,7 @@ import {
   type AlignKind, type FeatureKind,
 } from './editing';
 import {
-  canExport, clearRecent, exportAs, guardUnsaved, importFragment, openProject, openRecent, save, type ExportKind,
+  canExport, clearRecent, exportAs, forgetWebFile, guardUnsaved, importFragment, openProject, openRecent, save, type ExportKind,
 } from './files';
 
 const ws = () => useWorkspace.getState();
@@ -30,6 +31,7 @@ const pj = () => useProject.getState();
 export function newProject() {
   guardUnsaved('Creating a new project', () => {
     const { diagramId } = pj().newProject();
+    forgetWebFile();
     ws().resetWorkspace();
     ws().openDiagram(diagramId);
     ws().select([diagramId]);
@@ -298,6 +300,7 @@ const handlers: Record<string, () => void> = {
   'help.shortcuts': () => ws().openDialog({ kind: 'shortcuts' }),
   'help.about': () => ws().openDialog({ kind: 'about' }),
   'help.showLogs': () => void desktop?.showLogs(),
+  'help.download': () => void window.open(DOWNLOAD_URL, '_blank', 'noopener,noreferrer'),
 };
 
 for (const [cmd, panel] of Object.entries(PANEL_COMMANDS)) handlers[cmd] = () => ws().togglePanel(panel);

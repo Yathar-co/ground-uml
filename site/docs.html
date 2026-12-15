@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Docs — Getting started with GroundUML" description="Learn GroundUML in five minutes: create a diagram, add classes and relationships, write members in UML notation, save, export, and every keyboard shortcut." path="docs.html"-->
+</head>
+<body data-page="docs">
+<!--#header-->
+  <main id="main">
+    <section class="page-hero">
+      <div class="aurora small" aria-hidden="true"><i></i><i></i></div>
+      <div class="wrap">
+        <p class="kicker rise" data-d="0">Docs</p>
+        <h1 class="page-title rise" data-d="1">Learn GroundUML<br /><span class="grad">in five minutes.</span></h1>
+        <p class="lede rise" data-d="2">From a blank project to an exported diagram.</p>
+      </div>
+    </section>
+
+    <section class="section tight">
+      <div class="wrap docs">
+        <aside class="toc" aria-label="On this page">
+          <p>On this page</p>
+          <a href="#start">Getting started</a>
+          <a href="#notation">UML notation</a>
+          <a href="#files">Saving &amp; export</a>
+          <a href="#shortcuts">Keyboard shortcuts</a>
+          <a href="#trouble">Troubleshooting</a>
+        </aside>
+
+        <div class="doc-body">
+          <h2 id="start" class="reveal">Getting started</h2>
+          <ol class="timeline">
+            <li class="reveal"><b>Open GroundUML.</b> A new project starts with an empty class diagram called <em>Main</em>. Use <em>Add Diagram</em> in the toolbar for any of the other 12 diagram types.</li>
+            <li class="reveal"><b>Add elements.</b> Pick a tool in the toolbox, then click the canvas to place it, or drag to give it a size. You can also drag a tool onto the canvas.</li>
+            <li class="reveal"><b>Connect them.</b> Choose a relationship such as <em>Generalization</em>, then drag from one element to another. GroundUML only offers connections UML allows.</li>
+            <li class="reveal"><b>Name things.</b> Double-click a name or press <kbd>F2</kbd>. Add attributes and operations from the Properties panel or with the shortcuts below.</li>
+            <li class="reveal"><b>Reuse elements.</b> Drag an element from the Model Explorer onto another diagram. Both diagrams now show the same element, so a rename updates both.</li>
+            <li class="reveal"><b>Check your model.</b> Press <kbd>F9</kbd> to validate. Problems appear in the Validation tab; click one to jump to the element.</li>
+          </ol>
+
+          <h2 id="notation" class="reveal">UML notation</h2>
+          <p class="reveal">Type attributes and operations the way UML writes them. GroundUML reads visibility, names, types, multiplicity and parameters from the text.</p>
+          <div class="table-wrap reveal">
+            <table class="compare notation">
+              <thead><tr><th scope="col">You type</th><th scope="col">GroundUML creates</th></tr></thead>
+              <tbody>
+                <tr><td><code>-title: String</code></td><td>A private attribute of type String</td></tr>
+                <tr><td><code>#year: Integer</code></td><td>A protected attribute</td></tr>
+                <tr><td><code>~cache: Map</code></td><td>A package-visible attribute</td></tr>
+                <tr><td><code>+tags: String[*]</code></td><td>A public attribute with multiplicity <code>*</code></td></tr>
+                <tr><td><code>+renew(days: Integer): void</code></td><td>A public operation with one parameter and a return type</td></tr>
+                <tr><td><code>+isAvailable(): Boolean</code></td><td>A public operation returning Boolean</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h2 id="files" class="reveal">Saving &amp; export</h2>
+          <div class="mini-grid">
+            <div class="mini spot tilt reveal"><b>Save</b><p>Projects are <code>.mdj</code> files, the same format StarUML uses. In the browser, Chrome and Edge save back to the file you opened; other browsers download a copy.</p></div>
+            <div class="mini spot tilt reveal"><b>Export</b><p><em>File ▸ Export</em> writes the current diagram as PNG, SVG or PDF (desktop), or the whole model as JSON.</p></div>
+            <div class="mini spot tilt reveal"><b>Recovery</b><p>Unsaved changes are kept as you work. After a crash, GroundUML offers to restore them the next time it opens.</p></div>
+            <div class="mini spot tilt reveal"><b>Import</b><p><em>File ▸ Import</em> merges the elements of another project into the selected package.</p></div>
+          </div>
+
+          <h2 id="shortcuts" class="reveal">Keyboard shortcuts</h2>
+          <p class="reveal">Shown for <span id="kbd-os">your computer</span>. Press <kbd data-key="CmdOrCtrl+/"></kbd> in GroundUML to see them in the app.</p>
+          <div class="try-keys reveal" aria-live="polite"><span>Try it: press any shortcut on your keyboard.</span><output id="key-out"></output></div>
+<!--#shortcuts-->
+
+          <h2 id="trouble" class="reveal">Troubleshooting</h2>
+          <div class="mini-grid">
+            <div class="mini spot tilt reveal"><b>Log files</b><p>Choose <em>Help ▸ Show Log Files</em> in the desktop app. They are in the <code>app.grounduml.desktop</code> folder of your user data directory.</p></div>
+            <div class="mini spot tilt reveal"><b>The app will not open</b><p>See the one-time first-launch steps on the <a href="download.html">download page</a>.</p></div>
+            <div class="mini spot tilt reveal"><b>A file will not open</b><p>GroundUML explains why in the Output panel. If the file came from StarUML, please <a href="https://github.com/Yathar-co/ground-uml/issues" rel="noopener">report it</a> with the file attached.</p></div>
+            <div class="mini spot tilt reveal"><b>Linux: blank window</b><p>Install WebKitGTK 4.1 (<code>libwebkit2gtk-4.1-0</code> on Debian and Ubuntu).</p></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+<!--#footer-->
+</body>
+</html>

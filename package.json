@@ -21,7 +21,10 @@
     "test:e2e": "vite build && node scripts/e2e.mjs && GROUNDUML_E2E_BROWSER=chromium node scripts/e2e.mjs",
     "release:check": "npm run build:web && npm test && npm run test:rust && node scripts/e2e.mjs && GROUNDUML_E2E_BROWSER=chromium node scripts/e2e.mjs",
     "icons": "node scripts/render-icon.mjs && tauri icon build/icon.png -o src-tauri/icons",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "build:site": "node scripts/build-site.mjs",
+    "site:images": "node scripts/render-site-images.mjs",
+    "site:example": "node scripts/make-example.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

@@ -11,3 +11,10 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+
+// The browser version on the website works offline (see vite.config.ts).
+if (import.meta.env.MODE === 'web' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
+  });
+}

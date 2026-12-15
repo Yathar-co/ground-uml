@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!--#head title="Features — GroundUML" description="All 13 UML diagram types, a real model behind every diagram, StarUML .mdj files, PNG/SVG/PDF export, validation and crash recovery." path="features.html"-->
+</head>
+<body data-page="features">
+<!--#header-->
+  <main id="main">
+    <section class="page-hero">
+      <div class="aurora small" aria-hidden="true"><i></i><i></i></div>
+      <div class="wrap">
+        <p class="kicker rise" data-d="0">Features</p>
+        <h1 class="page-title rise" data-d="1">Built for people who<br /><span class="grad">think in models.</span></h1>
+        <p class="lede rise" data-d="2">GroundUML covers the whole UML 2 notation and keeps it fast, whether your project has five classes or five hundred.</p>
+        <nav class="tabs rise" data-d="3" aria-label="Feature areas"><span class="tab-ink" aria-hidden="true"></span>
+          <a href="#diagrams" class="tab">Diagrams</a>
+          <a href="#editing" class="tab">Editing</a>
+          <a href="#files" class="tab">Files &amp; export</a>
+          <a href="#compare" class="tab">Desktop vs browser</a>
+        </nav>
+      </div>
+    </section>
+
+    <section id="diagrams" class="section">
+      <div class="wrap">
+        <p class="kicker reveal">13 diagram types</p>
+        <h2 class="reveal">Every UML diagram,<br /><span class="dim">each with the right tools.</span></h2>
+        <div class="filters reveal" role="group" aria-label="Show diagram types">
+          <button class="filter active" type="button" data-filter="all" aria-pressed="true">All 13</button>
+          <button class="filter" type="button" data-filter="structure" aria-pressed="false">Structure</button>
+          <button class="filter" type="button" data-filter="behaviour" aria-pressed="false">Behaviour</button>
+          <button class="filter" type="button" data-filter="interaction" aria-pressed="false">Interaction</button>
+        </div>
+        <div class="types">
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Class</h3><p>Classes, interfaces, enumerations, data types and every relationship: association, aggregation, composition, generalization, realization, dependency.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Package</h3><p>Organise large models into nested packages and the dependencies between them.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Object</h3><p>Snapshots of instances with slot values and links.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Composite Structure</h3><p>Parts, ports and connectors inside a classifier.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Component</h3><p>Components, interfaces and the dependencies that wire them together.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Deployment</h3><p>Nodes and the artifacts deployed on them.</p></article>
+          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>Use Case</h3><p>Actors, use cases, subjects, include and extend.</p></article>
+          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>Activity</h3><p>Actions, decisions, forks, object nodes, control and object flows, swimlanes.</p></article>
+          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>State Machine</h3><p>States, initial and final states, choices, junctions, history and transitions.</p></article>
+          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Sequence</h3><p>Lifelines, synchronous, asynchronous, reply, create and delete messages, combined fragments.</p></article>
+          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Communication</h3><p>Objects and numbered messages along links.</p></article>
+          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Timing</h3><p>State changes of lifelines along a timeline.</p></article>
+          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Interaction Overview</h3><p>Activity-style flow between interactions.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="editing" class="section">
+      <div class="wrap split">
+        <div>
+          <p class="kicker reveal">Editing</p>
+          <h2 class="reveal">Fast hands,<br /><span class="dim">clean diagrams.</span></h2>
+          <ul class="checks">
+            <li class="reveal"><b>Type members in UML.</b> <code>+renew(days: Integer): void</code> becomes a public operation with a parameter and return type.</li>
+            <li class="reveal"><b>Model Explorer.</b> Drag elements between packages, or onto a diagram to show them there.</li>
+            <li class="reveal"><b>Align, distribute, same size.</b> Line things up with one command, or snap to a grid you choose.</li>
+            <li class="reveal"><b>Unlimited undo.</b> Every change, including renames in the Properties panel.</li>
+            <li class="reveal"><b>Validation.</b> Press F9 to find problems such as a concrete class with abstract operations.</li>
+            <li class="reveal"><b>Keyboard first.</b> Nearly every command has a shortcut. <a href="docs.html#shortcuts">See them all</a>.</li>
+          </ul>
+        </div>
+        <div class="code-card marks reveal" aria-hidden="true"><span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
+          <div class="code-head"><i></i><i></i><i></i><span>Properties ▸ Operations</span></div>
+          <div class="code-body">
+            <div class="typing big"><span class="typing-text" id="typing"></span><span class="caret"></span></div>
+            <div class="parsed" id="parsed">
+              <div><span class="k">visibility</span><span class="v" data-f="vis">public</span></div>
+              <div><span class="k">name</span><span class="v" data-f="name">renew</span></div>
+              <div><span class="k">parameters</span><span class="v" data-f="params">days: Integer</span></div>
+              <div><span class="k">returns</span><span class="v" data-f="ret">void</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="files" class="section">
+      <div class="wrap">
+        <p class="kicker reveal">Files &amp; export</p>
+        <h2 class="reveal">Your files, your formats.</h2>
+        <div class="bento">
+          <article class="card spot tilt reveal span-2">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M7 8 3 12l4 4M17 8l4 4-4 4M14 5l-4 14" /></svg></div>
+            <h3>StarUML <code>.mdj</code>, both ways</h3>
+            <p>GroundUML’s native format is StarUML’s. Open existing StarUML projects, and give GroundUML files to StarUML users. Round trips were checked against real StarUML projects.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 16 5-5 4 4 3-3 6 6" /></svg></div>
+            <h3>PNG &amp; SVG</h3>
+            <p>Sharp 2× PNGs for chat and slides, SVG for the web.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /></svg></div>
+            <h3>Vector PDF</h3>
+            <p>Sized to the diagram, with embedded fonts. Desktop app.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M8 3H6a2 2 0 0 0-2 2v4l-2 3 2 3v4a2 2 0 0 0 2 2h2M16 3h2a2 2 0 0 1 2 2v4l2 3-2 3v4a2 2 0 0 1-2 2h-2" /></svg></div>
+            <h3>Model as JSON</h3>
+            <p>The whole model, for scripts and code generators.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></div>
+            <h3>Crash recovery</h3>
+            <p>Unsaved work is kept as you go and offered back next time.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /><circle cx="12" cy="12" r="9" /></svg></div>
+            <h3>Import fragments</h3>
+            <p>Merge elements from another project into the selected package.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare" class="section">
+      <div class="wrap narrow">
+        <p class="kicker reveal">Desktop vs browser</p>
+        <h2 class="reveal">Same editor, two homes.</h2>
+        <div class="table-wrap reveal">
+          <table class="compare">
+            <thead><tr><th scope="col"></th><th scope="col">Desktop app</th><th scope="col">Browser</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">All 13 diagram types</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><th scope="row">Open and save .mdj</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><th scope="row">Save back to the same file</th><td class="yes">Yes</td><td class="part">Chrome and Edge</td></tr>
+              <tr><th scope="row">PNG, SVG, JSON export</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><th scope="row">PDF export</th><td class="yes">Yes</td><td class="no">No</td></tr>
+              <tr><th scope="row">Crash recovery</th><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+              <tr><th scope="row">Native menus, Open Recent</th><td class="yes">Yes</td><td class="no">In-window menu</td></tr>
+              <tr><th scope="row">Open .mdj from Finder / Explorer</th><td class="yes">Yes</td><td class="part">Drag onto the window</td></tr>
+              <tr><th scope="row">Works offline</th><td class="yes">Yes</td><td class="yes">After the first visit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing">
+      <div class="wrap closing-inner marks reveal"><span class="mk tl"></span><span class="mk tr"></span><span class="mk bl"></span><span class="mk br"></span>
+        <h2>See it for yourself.</h2>
+        <p>The example project opens right in your browser.</p>
+        <div class="cta">
+          <a class="btn btn-primary magnetic" href="app/?example=library">Open the example</a>
+          <a class="btn btn-ghost magnetic" href="download.html">Download the app</a>
+        </div>
+      </div>
+    </section>
+  </main>
+<!--#footer-->
+</body>
+</html>

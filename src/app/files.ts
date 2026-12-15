@@ -48,6 +48,38 @@ export function guardUnsaved(action: string, proceed: () => void, cancelled?: ()
 
 // ---- Opening --------------------------------------------------------------------------
 
+// ---- Browser file access ------------------------------------------------------------
+// Chrome and Edge can save back to the file that was opened (File System
+// Access API). Other browsers open with a file input and save by downloading.
+
+interface FsHandle { name: string; getFile(): Promise<File>; createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }> }
+type FsWindow = Window & {
+  showOpenFilePicker?: (o: object) => Promise<FsHandle[]>;
+  showSaveFilePicker?: (o: object) => Promise<FsHandle>;
+};
+const fsWin = () => (typeof window === 'undefined' ? {} : window) as FsWindow;
+const MDJ_PICKER_TYPES = [{ description: 'StarUML Model', accept: { 'application/json': ['.mdj', '.json'] } }];
+/** The file the open browser project came from, when the browser can write to it. */
+let webHandle: FsHandle | null = null;
+/** Handle of the file being opened, adopted once it loads. */
+let pendingHandle: FsHandle | null = null;
+const isAbort = (err: unknown) => (err as Error)?.name === 'AbortError';
+
+/** Forgets the browser file (a new or recovered project has none). */
+export function forgetWebFile() { webHandle = pendingHandle = null; }
+
+async function pickFileWithHandle(): Promise<OpenedFile | null> {
+  try {
+    const [handle] = await fsWin().showOpenFilePicker!({ types: MDJ_PICKER_TYPES, multiple: false });
+    const file = await handle.getFile();
+    pendingHandle = handle;
+    return { path: file.name, content: await file.text() };
+  } catch (err) {
+    if (!isAbort(err)) ws().log(`Could not open the file: ${(err as Error).message}`, 'error');
+    return null;
+  }
+}
+
 function pickFileInBrowser(accept: string): Promise<OpenedFile | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -63,7 +95,9 @@ function pickFileInBrowser(accept: string): Promise<OpenedFile | null> {
 }
 
 async function chooseMdj(title: string): Promise<OpenedFile | null> {
-  return desktop ? desktop.openFile(MDJ_FILTERS, title) : pickFileInBrowser('.mdj,.json');
+  if (desktop) return desktop.openFile(MDJ_FILTERS, title);
+  pendingHandle = null;
+  return fsWin().showOpenFilePicker ? pickFileWithHandle() : pickFileInBrowser('.mdj,.json');
 }
 
 /** Loads project text into the editor. Returns false (and reports) on failure. */
@@ -81,6 +115,10 @@ export function loadProjectText(file: OpenedFile, opts: { dirty?: boolean; recov
   if (root._type !== 'Project') {
     // A bare model fragment opens as a project around it.
     ws().log(`${baseName(file.path)} contains a ${typeLabel(root._type)}, not a project; it was opened as one.`, 'warn');
+  }
+  if (!desktop) {
+    webHandle = opts.recovered ? null : pendingHandle;
+    pendingHandle = null;
   }
   const savePath = desktop && /\.mdj$/i.test(file.path) ? file.path : null;
   pj().load(doc, opts.recovered ? file.path || null : savePath, { dirty: opts.dirty || (!!desktop && !savePath) });
@@ -150,13 +188,7 @@ export async function save(saveAs = false): Promise<boolean> {
     return false;
   }
   const name = `${safeFileName(projectName(doc), 'Untitled')}.mdj`;
-  if (!desktop) {
-    downloadFile(name, text, 'application/json');
-    pj().markSaved(name);
-    ws().log(`Downloaded ${name}.`);
-    clearRecovery();
-    return true;
-  }
+  if (!desktop) return saveInBrowser(doc, text, name, saveAs);
   try {
     const result = await desktop.saveFile({
       path: saveAs ? null : pj().filePath,
@@ -176,6 +208,87 @@ export async function save(saveAs = false): Promise<boolean> {
   } catch (err) {
     ws().log(`Could not save: ${(err as Error).message}`, 'error');
     ws().openDialog({ kind: 'confirm', title: 'Could not save the project', message: (err as Error).message, confirmLabel: 'OK', onConfirm: () => {} });
+    return false;
+  }
+}
+
+async function saveInBrowser(doc: Doc, text: string, name: string, saveAs: boolean): Promise<boolean> {
+  const finish = (label: string, verb: string) => {
+    if (pj().doc === doc) pj().markSaved(label);
+    else useProject.setState({ filePath: label, savedDoc: doc });
+    ws().log(`${verb} ${label}.`);
+    clearRecovery();
+    return true;
+  };
+  const w = fsWin();
+  try {
+    if (!saveAs && webHandle) {
+      const out = await webHandle.createWritable();
+      await out.write(text);
+      await out.close();
+      return finish(webHandle.name, 'Saved');
+    }
+    if (w.showSaveFilePicker) {
+      const handle = await w.showSaveFilePicker({ suggestedName: webHandle?.name ?? name, types: MDJ_PICKER_TYPES });
+      const out = await handle.createWritable();
+      await out.write(text);
+      await out.close();
+      webHandle = handle;
+      return finish(handle.name, 'Saved');
+    }
+  } catch (err) {
+    if (isAbort(err)) return false;
+    ws().log(`Could not save: ${(err as Error).message}. Downloading a copy instead.`, 'warn');
+  }
+  downloadFile(name, text, 'application/json');
+  return finish(name, 'Downloaded');
+}
+
+/**
+ * Opens a project dropped on the browser window. (The desktop app opens
+ * files through its own dialogs and the OS, where it can save back to them.)
+ */
+export function installWebFileDrop(): () => void {
+  if (desktop) return () => {};
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+  const onOver = (e: DragEvent) => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; } };
+  const onDrop = (e: DragEvent) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    const file = e.dataTransfer!.files[0];
+    if (!file) return;
+    if (!/\.(mdj|json)$/i.test(file.name)) {
+      ws().log(`${file.name} is not a GroundUML or StarUML project (.mdj).`, 'warn');
+      return;
+    }
+    guardUnsaved('Opening another project', () => {
+      void file.text().then((content) => { pendingHandle = null; loadProjectText({ path: file.name, content }); },
+        (err) => ws().log(`Could not read ${file.name}: ${(err as Error).message}`, 'error'));
+    });
+  };
+  window.addEventListener('dragover', onOver);
+  window.addEventListener('drop', onDrop);
+  return () => { window.removeEventListener('dragover', onOver); window.removeEventListener('drop', onDrop); };
+}
+
+/**
+ * Browser only: opens a bundled example named in the address
+ * (`?example=library` loads `../examples/library.mdj` from the website).
+ * Resolves true when one was opened.
+ */
+export async function openExampleFromUrl(): Promise<boolean> {
+  if (desktop) return false;
+  const name = new URLSearchParams(location.search).get('example');
+  if (!name || !/^[a-z0-9-]{1,40}$/.test(name)) return false;
+  try {
+    const res = await fetch(new URL(`../examples/${name}.mdj`, location.href));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const ok = loadProjectText({ path: `${name}.mdj`, content: await res.text() });
+    // Edits to the example are new work: Save asks where to put it.
+    if (ok) history.replaceState(null, '', location.pathname);
+    return ok;
+  } catch (err) {
+    ws().log(`Could not load the example "${name}": ${(err as Error).message}`, 'error');
     return false;
   }
 }

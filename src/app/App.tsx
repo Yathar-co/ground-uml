@@ -18,7 +18,7 @@ import { Toolbox, useToolboxTitle } from '../ui/Toolbox';
 import { Workspace } from '../ui/Workspace';
 import { Icon } from '../ui/icons';
 import { computeMenuState, newProject, runCommand } from './commands';
-import { installAutoRecovery, installCloseHandler, offerRecovery, refreshRecent } from './files';
+import { installAutoRecovery, installCloseHandler, installWebFileDrop, offerRecovery, openExampleFromUrl, refreshRecent } from './files';
 import { installKeyboard } from './keymap';
 
 function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
@@ -98,6 +98,7 @@ export function App() {
   useEffect(() => installKeyboard(), []);
   useEffect(() => installCloseHandler(), []);
   useEffect(() => installAutoRecovery(), []);
+  useEffect(() => installWebFileDrop(), []);
   // Drop selections and tabs that point at elements removed by undo or delete.
   useEffect(() => useProject.subscribe((s, prev) => { if (s.doc !== prev.doc) useWorkspace.getState().prune(s.doc); }), []);
 
@@ -109,9 +110,11 @@ export function App() {
   useEffect(() => {
     let cancelled = false;
     void refreshRecent();
-    void offerRecovery().then((recovered) => {
-      if (!cancelled && !recovered && !useProject.getState().doc) newProject();
-    });
+    void offerRecovery()
+      .then((recovered) => recovered || openExampleFromUrl())
+      .then((opened) => {
+        if (!cancelled && !opened && !useProject.getState().doc) newProject();
+      });
     return () => { cancelled = true; };
   }, []);
 

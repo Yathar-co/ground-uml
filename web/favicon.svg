@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- GroundUML app icon: a UML generalization (one parent class, two
+       subclasses) on a rounded square. Drawn on Apple's 1024 grid
+       (824 px body, room for the shadow); bold shapes so it still reads at 16 px. -->
+  <defs>
+    <linearGradient id="bg" x1="200" y1="100" x2="824" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5b8cff"/>
+      <stop offset="0.55" stop-color="#3a5ce6"/>
+      <stop offset="1" stop-color="#2a36b0"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="100" x2="0" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd45c"/>
+      <stop offset="1" stop-color="#ffb02e"/>
+    </linearGradient>
+    <filter id="body-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0b1440" flood-opacity="0.35"/>
+    </filter>
+    <filter id="card-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0b1440" flood-opacity="0.35"/>
+    </filter>
+    <clipPath id="parent-clip"><rect x="352" y="214" width="320" height="216" rx="30"/></clipPath>
+    <clipPath id="left-clip"><rect x="170" y="604" width="300" height="196" rx="28"/></clipPath>
+    <clipPath id="right-clip"><rect x="554" y="604" width="300" height="196" rx="28"/></clipPath>
+  </defs>
+
+  <!-- Body -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#body-shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#gloss)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+
+  <!-- Generalization: tree from both subclasses up to a hollow triangle -->
+  <g fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M320 604 V548 H704 V604"/>
+    <path d="M512 548 V500"/>
+  </g>
+  <path d="M512 440 L566 506 H458 Z" fill="url(#bg)" stroke="#ffffff" stroke-width="20" stroke-linejoin="round"/>
+
+  <!-- Parent class -->
+  <g filter="url(#card-shadow)">
+    <rect x="352" y="214" width="320" height="216" rx="30" fill="#ffffff"/>
+  </g>
+  <g clip-path="url(#parent-clip)">
+    <rect x="352" y="214" width="320" height="74" fill="url(#accent)"/>
+  </g>
+  <rect x="412" y="238" width="200" height="26" rx="13" fill="#7a4a00" fill-opacity="0.55"/>
+  <rect x="384" y="318" width="190" height="20" rx="10" fill="#b9c6ee"/>
+  <rect x="384" y="356" width="140" height="20" rx="10" fill="#b9c6ee"/>
+
+  <!-- Subclasses -->
+  <g filter="url(#card-shadow)">
+    <rect x="170" y="604" width="300" height="196" rx="28" fill="#ffffff"/>
+    <rect x="554" y="604" width="300" height="196" rx="28" fill="#ffffff"/>
+  </g>
+  <g clip-path="url(#left-clip)"><rect x="170" y="604" width="300" height="66" fill="#dde6ff"/></g>
+  <g clip-path="url(#right-clip)"><rect x="554" y="604" width="300" height="66" fill="#dde6ff"/></g>
+  <rect x="230" y="626" width="180" height="24" rx="12" fill="#3a5ce6" fill-opacity="0.75"/>
+  <rect x="614" y="626" width="180" height="24" rx="12" fill="#3a5ce6" fill-opacity="0.75"/>
+  <rect x="200" y="698" width="170" height="20" rx="10" fill="#b9c6ee"/>
+  <rect x="200" y="738" width="120" height="20" rx="10" fill="#b9c6ee"/>
+  <rect x="584" y="698" width="170" height="20" rx="10" fill="#b9c6ee"/>
+  <rect x="584" y="738" width="120" height="20" rx="10" fill="#b9c6ee"/>
+</svg>

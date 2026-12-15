@@ -159,7 +159,7 @@ export function buildMenuTemplate(platform: Platform, opts: { dev?: boolean; rec
   menus.push({
     kind: 'submenu',
     label: 'Help',
-    items: [cmd('help.shortcuts'), ...(platform === 'web' ? [] : [sep, cmd('help.showLogs')]), ...(mac ? [] : [sep, cmd('help.about')])],
+    items: [cmd('help.shortcuts'), ...(platform === 'web' ? [sep, cmd('help.download')] : [sep, cmd('help.showLogs')]), ...(mac ? [] : [sep, cmd('help.about')])],
   });
 
   return menus;

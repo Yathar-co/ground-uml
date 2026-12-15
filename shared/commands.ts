@@ -138,6 +138,7 @@ const defs: CommandDef[] = [
   { id: 'help.shortcuts', label: 'Keyboard Shortcuts', accelerator: 'CmdOrCtrl+/' },
   { id: 'help.about', label: 'About GroundUML' },
   { id: 'help.showLogs', label: 'Show Log Files' },
+  { id: 'help.download', label: 'Download Desktop App…' },
 
   // Parametrised commands
   ...DIAGRAM_TYPES.map((d) => ({ id: ADD_DIAGRAM_PREFIX + d.type, label: d.label })),

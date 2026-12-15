@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 
 export default tseslint.config(
-  { ignores: ['dist', 'src-tauri/target', 'src-tauri/gen', 'node_modules', 'build'] },
+  { ignores: ['dist', '_site', 'src-tauri/target', 'src-tauri/gen', 'node_modules', 'build'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -30,4 +30,5 @@ export default tseslint.config(
   },
   // The end-to-end test passes some callbacks into the page, where browser globals exist.
   { files: ['scripts/e2e*.mjs'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['site/**/*.js'], languageOptions: { sourceType: 'script', globals: globals.browser } },
 );
