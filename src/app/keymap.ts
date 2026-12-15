@@ -109,6 +109,14 @@ export function installKeyboard(): () => void {
       return;
     }
 
+    // Delete and Backspace both delete, on every platform (laptop keyboards
+    // often have only one of them). With Cmd/Ctrl they delete from the model.
+    if (!editing && (e.key === 'Delete' || e.key === 'Backspace') && !e.altKey && !e.shiftKey && !isInsideTree(e.target)) {
+      e.preventDefault();
+      runCommand(e.metaKey || e.ctrlKey ? 'edit.deleteFromModel' : 'edit.delete');
+      return;
+    }
+
     if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
     const ws = useWorkspace.getState();
     if (e.key === 'Escape') {

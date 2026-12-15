@@ -142,7 +142,7 @@ const ICONS: Record<string, ReactNode> = {
   trash: <path d="M2.5 4.5h11M6 4.5V2.8h4v1.7M4 4.5l.8 9h6.4l.8-9" />,
   pencil: <path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3" />,
   lock: (<><rect x="3.5" y="7" width="9" height="6.5" rx="1" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></>),
-  logo: (<><rect x="5.5" y="1.5" width="5" height="3.5" rx="0.8" fill="var(--icon-fill)" /><rect x="1.5" y="10.5" width="5" height="4" rx="0.8" fill="var(--icon-fill)" /><rect x="9.5" y="10.5" width="5" height="4" rx="0.8" fill="var(--icon-fill)" /><path d="M8 5l1.3 1.8H6.7z" /><path d="M8 6.8V8.3M4 10.5V8.3h8v2.2" /></>),
+  logo: (<><rect x="3" y="1.5" width="10" height="7" rx="1.2" /><path d="M3.6 4h8.8" strokeWidth="2.2" stroke="#f5b83d" /><path d="M8 8.5v2.3M4 11h8M5.6 12.9h4.8M7.1 14.7h1.8" /></>),
 };
 
 export function hasIcon(name: string): boolean {
