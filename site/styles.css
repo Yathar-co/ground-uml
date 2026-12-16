@@ -519,6 +519,8 @@ details[open] .details-body { animation: open .45s var(--ease); }
 /* ---- Footer ---- */
 .footer { border-top: 1px solid var(--line); padding: 64px 0 36px; }
 .footer-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap: 40px; }
+.footer-brand .byline { margin: 8px 0 0; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.footer-brand .byline span { color: var(--amber); }
 .footer-brand p { margin: 14px 0 0; max-width: 32ch; color: var(--faint); font-size: 14.5px; }
 .footer nav { display: grid; gap: 10px; align-content: start; }
 .footer h4 { margin: 0 0 4px; font: 500 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }

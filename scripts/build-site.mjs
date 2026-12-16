@@ -15,6 +15,7 @@
 //   <!--#shortcuts-->                                   the keyboard shortcut tables
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer } from 'vite';
 
@@ -36,6 +37,10 @@ execFileSync(process.execPath, [path.join(root, 'node_modules', 'vite', 'bin', '
 fs.cpSync(src, out, { recursive: true, filter: (f) => !f.includes(`${path.sep}partials`) && !(f.endsWith('.html') && path.dirname(f) === src) });
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
+// Cache-busting keys from file contents, so any CSS/JS change reaches visitors at once.
+const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(src, f))).digest('hex').slice(0, 10);
+const assetKeys = { cssHash: hash('styles.css'), jsHash: hash('site.js') };
+
 const shortcuts = await shortcutTables();
 const pages = fs.readdirSync(src).filter((f) => f.endsWith('.html'));
 for (const page of pages) {
@@ -43,6 +48,7 @@ for (const page of pages) {
   html = html.replace(/<!--#head (.*?)-->/, (_, attrs) => {
     const vars = Object.fromEntries([...attrs.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
     vars.version = pkg.version;
+    Object.assign(vars, assetKeys);
     vars.site = siteUrl;
     return partial('head').replace(/\{\{(\w+)\}\}/g, (__, k) => esc(vars[k] ?? ''));
   });
