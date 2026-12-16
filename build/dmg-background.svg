@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
+  <!-- Background of the macOS install window (the .dmg). Same drafting-table
+       look as the website: ink sheet, drafting grid, registration marks, one
+       amber accent. Icons sit at (170, 196) and (490, 196), 112 px.
+       Finder draws the icon labels itself, in white in dark mode and black in
+       light mode, so each label sits on a mid-tone tag readable in both. -->
+  <defs>
+    <pattern id="minor" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0V20H0" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <pattern id="major" width="100" height="100" patternUnits="userSpaceOnUse" x="30" y="-4">
+      <path d="M100 0V100H0" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="glow" cx="330" cy="196" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1c1b19"/>
+      <stop offset="1" stop-color="#0f0f0e"/>
+    </radialGradient>
+    <marker id="head" viewBox="0 0 12 12" refX="7" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M1 1.5L8 6L1 10.5" fill="none" stroke="#f5b83d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <rect width="660" height="400" fill="url(#glow)"/>
+  <rect width="660" height="400" fill="url(#minor)"/>
+  <rect width="660" height="400" fill="url(#major)"/>
+
+  <!-- Registration marks -->
+  <g stroke="#f1efe8" stroke-opacity="0.28" stroke-width="1.2">
+    <path d="M22 14V30M14 22H30"/><path d="M638 14V30M630 22H646"/>
+    <path d="M22 370V386M14 378H30"/><path d="M638 370V386M630 378H646"/>
+  </g>
+
+  <!-- Wordmark and sheet number -->
+  <text x="44" y="56" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="19" font-weight="700" letter-spacing="-0.4" fill="#f1efe8">Ground<tspan font-family="'Iowan Old Style', Palatino, Georgia, serif" font-style="italic" font-weight="500" fill="#f5b83d" dx="1">UML</tspan></text>
+  <text x="616" y="55" text-anchor="end" font-family="'SF Mono', Menlo, monospace" font-size="10.5" letter-spacing="1.2" fill="#6f6c64">V1.1.0 · MACOS</text>
+  <path d="M44 72H616" stroke="#f1efe8" stroke-opacity="0.08"/>
+
+  <!-- Target frames: dashed drafting brackets around each icon -->
+  <g fill="none" stroke="#f1efe8" stroke-opacity="0.18" stroke-width="1.2">
+    <path d="M100 136V126H110M230 126H240V136M240 256V266H230M110 266H100V256"/>
+    <path d="M420 136V126H430M550 126H560V136M560 256V266H550M430 266H420V256"/>
+  </g>
+
+  <!-- Drag arrow -->
+  <path d="M252 196C292 168 368 168 404 192" fill="none" stroke="#f5b83d" stroke-width="2" stroke-dasharray="6 6" stroke-linecap="round" marker-end="url(#head)"/>
+  <text x="330" y="226" text-anchor="middle" font-family="'Iowan Old Style', Palatino, Georgia, serif" font-style="italic" font-size="17" fill="#f5b83d">drag to install</text>
+
+  <!-- Label tags (Finder writes the names on top) -->
+  <g fill="#7b766c">
+    <rect x="114" y="270" width="112" height="22" rx="6"/>
+    <rect x="434" y="270" width="112" height="22" rx="6"/>
+  </g>
+
+  <!-- First-launch note: builds are not notarized yet -->
+  <text x="330" y="350" text-anchor="middle" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="11.5" fill="#a9a69d">First launch: right-click GroundUML in Applications and choose <tspan fill="#f1efe8" font-weight="600">Open</tspan>.</text>
+</svg>

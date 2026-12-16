@@ -88,6 +88,7 @@ jobs:
             fi
           done
       - uses: tauri-apps/tauri-action@v0
+        id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -105,3 +106,13 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+      # Replace Tauri's plain .dmg with the styled installer window
+      # (build/dmg-background.svg, laid out by build/dmg-settings.py).
+      - name: Styled macOS installer
+        if: runner.os == 'macOS'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          target="$(echo '${{ matrix.args }}' | awk '{print $2}')"
+          dmg="$(scripts/make-dmg.sh "$target" | tail -1)"
+          gh release upload "v$(node -p "require('./package.json').version")" "$dmg" --clobber

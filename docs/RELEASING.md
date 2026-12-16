@@ -40,3 +40,18 @@ With the Apple secrets set, the app is signed with the hardened runtime, notariz
 ## Auto-update
 
 GroundUML does not update itself yet. Tauri's updater plugin can be added later. It needs a signing key pair, and the release workflow would then publish a `latest.json` file.
+
+## The macOS installer window
+
+The `.dmg` opens a styled window: the drafting-table background with an arrow from GroundUML to Applications. The release workflow builds it on the macOS runners with `scripts/make-dmg.sh`, and it replaces Tauri's plain `.dmg` in the release.
+
+- **Design:** `build/dmg-background.svg`. After editing it, run `npm run dmg:background` to render the PNG and Retina TIFF.
+- **Layout:** `build/dmg-settings.py` sets the window size and icon positions. Icons sit at (170, 196) and (490, 196), 112 px.
+- **Build it locally:**
+
+  ```bash
+  npm run tauri build -- --target aarch64-apple-darwin --bundles app
+  npm run dmg -- aarch64-apple-darwin
+  ```
+
+  The first run installs `dmgbuild` into `src-tauri/target/dmgbuild-venv`. The `.dmg` is written next to Tauri's, in `src-tauri/target/<target>/release/bundle/dmg/`.

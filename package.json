@@ -23,6 +23,8 @@
     "icons": "node scripts/render-icon.mjs && tauri icon build/icon.png -o src-tauri/icons",
     "tauri": "tauri",
     "build:site": "node scripts/build-site.mjs",
+    "dmg": "bash scripts/make-dmg.sh",
+    "dmg:background": "node scripts/render-dmg-background.mjs",
     "site:images": "node scripts/render-site-images.mjs",
     "site:example": "node scripts/make-example.mjs"
   },
