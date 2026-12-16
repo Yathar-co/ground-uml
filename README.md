@@ -53,6 +53,8 @@ npm run site:images     # re-renders the screenshot and social preview from the 
 npm run site:example    # regenerates the example project (site/examples/library.mdj)
 ```
 
+To host it on Netlify instead, connect the repository: `netlify.toml` sets the build command, publish folder and Node version, and no environment variables are needed. The site's address comes from Netlify's own `URL`; set `SITE_URL` to override it.
+
 Pages in `site/*.html` share a head, header and footer from `site/partials/`. The Docs page's keyboard shortcut tables are generated from `shared/commands.ts`.
 
 ## Test
