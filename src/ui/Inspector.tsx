@@ -11,11 +11,12 @@ import { addFeature, featureKindsFor, moveFeature, styleSelection, type FeatureK
 import { childrenIn, isViewType, ref, refId, removeElems, updateElem, type Doc, type Elem } from '../model/core';
 import { CLASSIFIER_TYPES, iconForType } from '../model/kinds';
 import {
-  AGGREGATIONS, INTERACTION_OPERATORS, MESSAGE_SORTS, navigability, operationParams, parseOperation, typeName, VISIBILITIES, formatParameter,
+  ACTION_KINDS, AGGREGATIONS, INTERACTION_OPERATORS, MESSAGE_SORTS, navigability, operationParams, parseOperation, typeName, VISIBILITIES, formatParameter,
+  formatTemplateParameter, TAG_KINDS,
 } from '../model/notation';
 import {
-  allDiagrams, classifierChoices, displayName, explorerChildren, isEdgeView, resolveType, setEffect, setParameters, setReturnType,
-  setTriggers, typeLabel,
+  addConstraint, addRegion, addTag, addTemplateParameter, allDiagrams, applyTemplateParameterText, classifierChoices, displayName, explorerChildren,
+  isEdgeView, resolveType, setEffect, setParameters, setReturnType, setStateActivities, setTriggers, typeLabel,
 } from '../model/project';
 import { useProject } from '../store/projectStore';
 import { useWorkspace } from '../store/workspaceStore';
@@ -246,6 +247,70 @@ function NamedList({ doc, owner, field, kind, title, extra }: { doc: Doc; owner:
   );
 }
 
+// ---- Advanced modelling: templates, constraints, tagged values ------------------------------
+
+function TemplateParameters({ doc, owner }: { doc: Doc; owner: Elem }) {
+  const items = childrenIn(doc, owner, 'templateParameters');
+  return (
+    <Section title={`Template parameters (${items.length})`} actions={<IconButton icon="plus" label="Add template parameter" onClick={() => apply('Add template parameter', (d) => addTemplateParameter(d, owner._id).doc)} />}>
+      {items.length === 0 && <div className="prop-empty">Not a template. Add a parameter to make it generic, e.g. <code>T</code> or <code>K: Comparable</code>.</div>}
+      {items.map((p, i) => (
+        <div className="feature-row" key={p._id}>
+          <DraftInput value={formatTemplateParameter(doc, p)} label="Template parameter" placeholder="T: Type = Default" onCommit={(v) => apply('Change template parameter', (d) => applyTemplateParameterText(d, p._id, v))} />
+          <FeatureRowActions id={p._id} index={i} count={items.length} label="template parameter" />
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function Constraints({ doc, owner }: { doc: Doc; owner: Elem }) {
+  const items = childrenIn(doc, owner, 'ownedElements').filter((c) => c._type === 'UMLConstraint');
+  return (
+    <Section title={`Constraints (${items.length})`} actions={<IconButton icon="plus" label="Add constraint" onClick={() => apply('Add constraint', (d) => addConstraint(d, owner._id).doc)} />}>
+      {items.length === 0 && <div className="prop-empty">None. Constraints are shown in braces, e.g. <code>{'{balance >= 0}'}</code>.</div>}
+      {items.map((c) => (
+        <div className="feature-row" key={c._id}>
+          <span className="paren">{'{'}</span>
+          <input className="prop-input mono" aria-label="Constraint" placeholder="e.g. self.balance >= 0" value={c.specification ?? ''} spellCheck={false} onChange={(e) => setProp(c._id, 'specification', e.target.value, true)} />
+          <span className="paren">{'}'}</span>
+          <IconButton icon="close" label="Delete constraint" onClick={() => removeOne(c._id, 'constraint')} />
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+function TaggedValues({ doc, owner }: { doc: Doc; owner: Elem }) {
+  const items = childrenIn(doc, owner, 'tags');
+  return (
+    <Section title={`Tagged values (${items.length})`} actions={<IconButton icon="plus" label="Add tagged value" onClick={() => apply('Add tagged value', (d) => addTag(d, owner._id).doc)} />}>
+      {items.length === 0 && <div className="prop-empty">None. Tagged values add extra properties, often with a stereotype.</div>}
+      {items.map((t) => (
+        <div className="feature-row" key={t._id}>
+          <input className="prop-input narrow" aria-label="Tag name" value={t.name ?? ''} spellCheck={false} onChange={(e) => setProp(t._id, 'name', e.target.value, true)} />
+          <select className="vis-select wide" aria-label="Tag kind" value={t.kind ?? 'string'} onChange={(e) => setProp(t._id, 'kind', e.target.value)}>
+            {TAG_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+          </select>
+          {t.kind === 'boolean'
+            ? <input type="checkbox" aria-label="Tag value" checked={!!t.checked} onChange={(e) => setProp(t._id, 'checked', e.target.checked)} />
+            : t.kind === 'number'
+              ? <input className="prop-input" type="number" aria-label="Tag value" value={Number(t.number ?? 0)} onChange={(e) => setProp(t._id, 'number', Number(e.target.value), true)} />
+              : t.kind === 'reference'
+                ? <TypeInput doc={doc} el={t} k="reference" label="Referenced element" />
+                : <input className="prop-input" aria-label="Tag value" value={t.value ?? ''} spellCheck={false} onChange={(e) => setProp(t._id, 'value', e.target.value, true)} />}
+          <IconButton icon="close" label="Delete tagged value" onClick={() => removeOne(t._id, 'tagged value')} />
+        </div>
+      ))}
+    </Section>
+  );
+}
+
+/** The association-class link that involves an element, if any. */
+function associationClassLink(doc: Doc, el: Elem): Elem | undefined {
+  return Object.values(doc.elements).find((x) => x._type === 'UMLAssociationClassLink' && (refId(x.classSide) === el._id || refId(x.associationSide) === el._id));
+}
+
 // ---- Kind-specific sections ---------------------------------------------------------------
 
 function EndSection({ doc, endId, title }: { doc: Doc; endId: string | undefined; title: string }) {
@@ -282,6 +347,61 @@ function KindSections({ doc, el }: { doc: Doc; el: Elem }) {
       out.push(<AttributeTable key="attr" doc={doc} owner={el} />);
       out.push(<OperationTable key="ops" doc={doc} owner={el} />);
     }
+    if (/^UML(Class|Interface|DataType|Signal|Component|Collaboration)$/.test(t)) out.push(<TemplateParameters key="tpl" doc={doc} owner={el} />);
+    out.push(<Constraints key="cons" doc={doc} owner={el} />);
+  }
+
+  const acLink = /^UML(Class|Association)$/.test(t) ? associationClassLink(doc, el) : t === 'UMLAssociationClassLink' ? el : undefined;
+  if (acLink) {
+    out.push(
+      <Section key="ac" title="Association class">
+        <Field label="Class"><ElementLink doc={doc} id={refId(acLink.classSide)} /></Field>
+        <Field label="Association"><ElementLink doc={doc} id={refId(acLink.associationSide)} /></Field>
+      </Section>,
+    );
+  }
+
+  if (t === 'UMLState') {
+    const acts = (field: string) => childrenIn(doc, el, field).map((b) => b.name).join('; ');
+    const regions = childrenIn(doc, el, 'regions');
+    out.push(
+      <Section key="st" title="State">
+        {(['entryActivities', 'doActivities', 'exitActivities'] as const).map((f) => (
+          <Field key={f} label={f.replace('Activities', '')}>
+            <DraftInput value={acts(f)} label={`${f.replace('Activities', '')} behaviour`} placeholder="action; another action" onCommit={(v) => apply('Change state behaviour', (d) => setStateActivities(d, el._id, f, v))} />
+          </Field>
+        ))}
+        <Field label="Regions" hint="A composite state has one region; orthogonal (concurrent) states have more.">
+          <span className="prop-static">{regions.length === 0 ? 'Simple state' : regions.length === 1 ? 'Composite (1 region)' : `Orthogonal (${regions.length} regions)`}</span>
+        </Field>
+        <div className="prop-actions">
+          <button type="button" className="btn small" onClick={() => apply('Add region', (d) => {
+            let cur = d;
+            // A simple state becomes composite with its first region; the next one makes it orthogonal.
+            if (!((cur.elements[el._id].regions ?? []) as string[]).length) cur = addRegion(cur, el._id).doc;
+            return addRegion(cur, el._id).doc;
+          })}>{regions.length === 0 ? 'Make orthogonal' : 'Add region'}</button>
+          {regions.length > 0 && (
+            <button type="button" className="btn small" disabled={childrenIn(doc, regions[regions.length - 1], 'vertices').length > 0}
+              title="Only an empty region can be removed" onClick={() => removeOne(regions[regions.length - 1]._id, 'region')}>Remove last region</button>
+          )}
+        </div>
+        <div className="prop-hint">Draw states inside this state to make them substates.</div>
+      </Section>,
+    );
+  }
+
+  if (t === 'UMLAction' && !el.frameKind) {
+    out.push(<Section key="act" title="Action"><SelectProp el={el} k="kind" label="Kind" options={ACTION_KINDS} fallback="opaque" /></Section>);
+  }
+
+  if (t === 'UMLInputPin' || t === 'UMLOutputPin') {
+    out.push(
+      <Section key="pin" title="Pin">
+        <Field label="Type"><TypeInput doc={doc} el={el} /></Field>
+        <TextProp el={el} k="multiplicity" label="Multiplicity" placeholder="e.g. 1" />
+      </Section>,
+    );
   }
 
   if (t === 'UMLAttribute' || t === 'UMLPort') {
@@ -294,6 +414,11 @@ function KindSections({ doc, el }: { doc: Doc; el: Elem }) {
           <CheckProp el={el} k="isStatic" label="Static" />
           <CheckProp el={el} k="isReadOnly" label="Read-only" />
           <CheckProp el={el} k="isDerived" label="Derived" />
+        </div>
+        <div className="prop-checks">
+          <CheckProp el={el} k="isOrdered" label="Ordered" hint="Shown as {ordered}" />
+          <CheckProp el={el} k="isUnique" label="Unique" hint="Shown as {unique}" />
+          <CheckProp el={el} k="isID" label="Identifier" hint="Shown as {id}" />
         </div>
         {el.aggregation !== undefined && <SelectProp el={el} k="aggregation" label="Aggregation" options={AGGREGATIONS} fallback="none" />}
       </Section>,
@@ -465,6 +590,13 @@ function StyleSection({ views }: { views: Elem[] }) {
           <label className="prop-check"><input type="checkbox" checked={!!first.suppressOperations} onChange={(e) => setProp(first._id, 'suppressOperations', e.target.checked)} />Hide operations</label>
         </div>
       )}
+      {views.length === 1 && first._type === 'UMLInterfaceView' && (
+        <div className="prop-checks">
+          <label className="prop-check" title="Draw the interface as a ball: realizations become provided interfaces, dependencies required ones (ball and socket).">
+            <input type="checkbox" checked={first.stereotypeDisplay === 'icon'} onChange={(e) => setProp(first._id, 'stereotypeDisplay', e.target.checked ? 'icon' : 'label')} />Draw as ball (lollipop)
+          </label>
+        </div>
+      )}
       {views.length === 1 && !isEdgeView(first) && first.width !== undefined && (
         <div className="prop-geom mono muted">x {Math.round(Number(first.left) || 0)} · y {Math.round(Number(first.top) || 0)} · {Math.round(Number(first.width) || 0)} × {Math.round(Number(first.height) || 0)}</div>
       )}
@@ -474,7 +606,7 @@ function StyleSection({ views }: { views: Elem[] }) {
 
 // ---- Inspector ------------------------------------------------------------------------------
 
-const NAMELESS_OK = /Generalization|Realization|Dependency|Include|Extend|Association|Link|Connector|Flow|Transition|Pseudostate|InitialNode|FinalNode|ForkNode|DecisionNode|JoinNode|MergeNode|FinalState/;
+const NAMELESS_OK = /Generalization|Realization|Dependency|Include|Extend|Association|Link|Connector|Flow|Transition|Pseudostate|InitialNode|FinalNode|ForkNode|DecisionNode|JoinNode|MergeNode|FinalState|Region/;
 
 export function Inspector() {
   const doc = useProject((s) => s.doc);
@@ -579,6 +711,7 @@ export function Inspector() {
       </Section>
 
       <KindSections doc={doc} el={el} />
+      {!isDiagram && !isRoot && !/End$/.test(el._type) && <TaggedValues doc={doc} owner={el} />}
 
       {views.length > 0 && <StyleSection views={views} />}
 

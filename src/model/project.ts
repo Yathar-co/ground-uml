@@ -11,9 +11,9 @@ import {
 } from './core';
 import { newId } from './ids';
 import {
-  connectionError, CLASSIFIER_TYPES, FEATURE_OWNERS, PACKAGE_TYPES, type EdgeKind, type NodeKind,
+  ACTION_TYPES, connectionError, CLASSIFIER_TYPES, FEATURE_OWNERS, PACKAGE_TYPES, type EdgeKind, type NodeKind,
 } from './kinds';
-import { parseAttribute, parseOperation, type ParsedParameter } from './notation';
+import { ATTRIBUTE_MODIFIERS, OPERATION_MODIFIERS, parseAttribute, parseOperation, parseTemplateParameter, type ParsedParameter } from './notation';
 
 export const PROJECT_TYPE = 'Project';
 export const MODEL_TYPE = 'UMLModel';
@@ -24,14 +24,25 @@ const TYPE_LABELS: Record<string, string> = {
   UMLStatechartDiagram: 'State Machine Diagram', UMLPseudostate: 'Pseudostate', UMLActivityPartition: 'Partition',
   UMLAssociationEnd: 'Association End', UMLInteractionOperand: 'Operand', UMLUseCaseSubject: 'Subject',
   UMLNoteView: 'Note', UMLTextView: 'Text', UMLNoteLinkView: 'Note Link', UMLTimeRulerView: 'Time Ruler',
+  UMLTemplateParameter: 'Template Parameter', UMLConstraint: 'Constraint', UMLTag: 'Tagged Value', UMLAssociationClassLink: 'Association Class Link',
+  UMLInputPin: 'Input Pin', UMLOutputPin: 'Output Pin', UMLCentralBufferNode: 'Central Buffer', UMLDataStoreNode: 'Data Store',
+};
+
+const PSEUDOSTATE_LABELS: Record<string, string> = {
+  initial: 'Initial State', choice: 'Choice', junction: 'Junction', shallowHistory: 'History', deepHistory: 'Deep History',
+  fork: 'Fork', join: 'Join', entryPoint: 'Entry Point', exitPoint: 'Exit Point', terminate: 'Terminate',
+};
+const ACTION_LABELS: Record<string, string> = {
+  sendSignal: 'Send Signal Action', acceptSignal: 'Accept Event Action', acceptEvent: 'Accept Event Action', timeEvent: 'Accept Time Event Action', structured: 'Structured Activity',
 };
 
 export function typeLabel(type: string, el?: Elem): string {
   if (type === 'UMLPseudostate' && el?.kind) {
     const k = String(el.kind);
-    return k === 'shallowHistory' || k === 'deepHistory' ? 'History' : k[0].toUpperCase() + k.slice(1);
+    return PSEUDOSTATE_LABELS[k] ?? k[0].toUpperCase() + k.slice(1);
   }
   if (type === 'UMLAction' && el?.frameKind) return el.frameKind === 'ref' ? 'Interaction Use' : 'Interaction';
+  if (type === 'UMLAction' && el?.kind && ACTION_LABELS[String(el.kind)]) return ACTION_LABELS[String(el.kind)];
   return DIAGRAM_TYPE_MAP[type]?.label ?? TYPE_LABELS[type] ?? type.replace(/^UML/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
 }
 
@@ -266,6 +277,62 @@ export function nodeViewAt(doc: Doc, diagramId: string, p: { x: number; y: numbe
 
 export interface CreatedNode { doc: Doc; viewId: string; modelId: string | null }
 
+/** Top-left of a small shape centred on the nearest side of `r` (ports, pins, entry/exit points). */
+export function onBoundary(r: Rect, at: { x: number; y: number }, width: number, height: number): { left: number; top: number } {
+  const d = [at.x - r.x, r.x + r.width - at.x, at.y - r.y, r.y + r.height - at.y];
+  const side = d.indexOf(Math.min(...d));
+  const left = side === 0 ? r.x - width / 2 : side === 1 ? r.x + r.width - width / 2 : Math.min(Math.max(at.x - width / 2, r.x), r.x + r.width - width);
+  const top = side === 2 ? r.y - height / 2 : side === 3 ? r.y + r.height - height / 2 : Math.min(Math.max(at.y - height / 2, r.y), r.y + r.height - height);
+  return { left, top };
+}
+
+// ---- Composite states ------------------------------------------------------------------
+
+export const STATE_HEADER_H = 28;
+
+/** Text of a state's internal activities: "entry / …", "do / …", "exit / …". */
+export function stateActivities(doc: Doc, m: Elem | undefined): string[] {
+  const list = (field: string, label: string) => ((m?.[field] ?? []) as string[]).map((id) => `${label} / ${doc.elements[id]?.name ?? ''}`);
+  return [...list('entryActivities', 'entry'), ...list('doActivities', 'do'), ...list('exitActivities', 'exit')];
+}
+
+/** The body of a state below its name and activities, split into one band per region. */
+export function stateRegionBands(doc: Doc, m: Elem | undefined, r: Rect): Rect[] {
+  const acts = stateActivities(doc, m).length;
+  const top = r.y + STATE_HEADER_H + (acts ? acts * 17 + 8 : 0);
+  const n = Math.max(1, ((m?.regions ?? []) as string[]).length);
+  const h = Math.max(0, r.y + r.height - top) / n;
+  return Array.from({ length: n }, (_, i) => ({ x: r.x, y: top + i * h, width: r.width, height: h }));
+}
+
+/** The region of a state at height `y` (created when the state has none yet). */
+export function regionAt(doc: Doc, stateId: string, rect: Rect, y: number): { doc: Doc; regionId: string } {
+  const st = doc.elements[stateId];
+  const regions = (st.regions ?? []) as string[];
+  if (!regions.length) {
+    const r = addChild(doc, stateId, 'regions', { _type: 'UMLRegion', vertices: [], transitions: [] });
+    return { doc: r.doc, regionId: r.id };
+  }
+  const bands = stateRegionBands(doc, st, rect);
+  const i = bands.findIndex((b) => y >= b.y && y < b.y + b.height);
+  return { doc, regionId: regions[i < 0 ? (y < bands[0].y ? 0 : regions.length - 1) : i] };
+}
+
+/** Adds an orthogonal region to a state. */
+export function addRegion(doc: Doc, stateId: string) {
+  return addChild(doc, stateId, 'regions', { _type: 'UMLRegion', name: '', vertices: [], transitions: [] });
+}
+
+/** Sets a state's entry / do / exit behaviours from "a; b" text. */
+export function setStateActivities(doc: Doc, stateId: string, field: 'entryActivities' | 'doActivities' | 'exitActivities', text: string): Doc {
+  const existing = (doc.elements[stateId]?.[field] ?? []) as string[];
+  let cur = removeElems(doc, existing).doc;
+  for (const name of text.split(';').map((s) => s.trim()).filter(Boolean)) {
+    cur = addChild(cur, stateId, field, { _type: 'UMLOpaqueBehavior', name }).doc;
+  }
+  return cur;
+}
+
 /** Creates a model element (if the kind has one) and its view on a diagram. */
 export function createNode(doc: Doc, diagramId: string, kind: NodeKind, at: { x: number; y: number }, size?: { width: number; height: number }): CreatedNode {
   const ctx = diagramContext(doc, diagramId);
@@ -286,13 +353,26 @@ export function createNode(doc: Doc, diagramId: string, kind: NodeKind, at: { x:
       if (!hostView) throw new Error(`Place a ${kind.label} inside a class, component or collaboration.`);
       parentId = refId(hostView.model)!;
       field = 'attributes';
-      if (kind.tool === 'UMLPort') {
-        // Ports sit on the boundary of their owner.
-        const r = viewRect(hostView);
-        const d = [at.x - r.x, r.x + r.width - at.x, at.y - r.y, r.y + r.height - at.y];
-        const side = d.indexOf(Math.min(...d));
-        left = side === 0 ? r.x - width / 2 : side === 1 ? r.x + r.width - width / 2 : Math.min(Math.max(at.x - width / 2, r.x), r.x + r.width - width);
-        top = side === 2 ? r.y - height / 2 : side === 3 ? r.y + r.height - height / 2 : Math.min(Math.max(at.y - height / 2, r.y), r.y + r.height - height);
+      // Ports sit on the boundary of their owner.
+      if (kind.tool === 'UMLPort') ({ left, top } = onBoundary(viewRect(hostView), at, width, height));
+    } else if (kind.owner === 'actionPin') {
+      const hostView = nodeViewAt(cur, diagramId, at, (_v, m) => !!m && ACTION_TYPES.has(m._type) && !m.frameKind);
+      if (!hostView) throw new Error(`Place a ${kind.label} on the edge of an action.`);
+      parentId = refId(hostView.model)!;
+      field = kind.modelType === 'UMLOutputPin' ? 'outputs' : 'inputs';
+      ({ left, top } = onBoundary(viewRect(hostView), at, width, height));
+    } else if (kind.owner === 'vertices' && nodeViewAt(cur, diagramId, at, (_v, m) => m?._type === 'UMLState')) {
+      // Drawn inside a state: it becomes a substate of the region under the cursor.
+      const stateView = nodeViewAt(cur, diagramId, at, (_v, m) => m?._type === 'UMLState')!;
+      const r = regionAt(cur, refId(stateView.model)!, viewRect(stateView), at.y);
+      cur = r.doc;
+      parentId = r.regionId;
+      field = 'vertices';
+      if (kind.init?.kind === 'entryPoint' || kind.init?.kind === 'exitPoint') {
+        // Entry and exit points sit on the state's border, in its connection points.
+        parentId = refId(stateView.model)!;
+        field = 'connections';
+        ({ left, top } = onBoundary(viewRect(stateView), at, width, height));
       }
     } else {
       const c = ensureContainer(cur, ctx, kind.owner);
@@ -324,7 +404,7 @@ export function addViewOf(doc: Doc, diagramId: string, modelId: string, viewType
   return { doc: v.doc, viewId: v.id };
 }
 
-export interface CreatedEdge { doc: Doc; viewId: string; modelId: string | null }
+export interface CreatedEdge { doc: Doc; viewId: string; modelId: string | null; classViewId?: string }
 
 /** Connects two views with a relationship of `kind` (tail = source, head = target). */
 export function createEdge(doc: Doc, diagramId: string, kind: EdgeKind, tailViewId: string, headViewId: string, opts: { y?: number } = {}): CreatedEdge {
@@ -363,7 +443,26 @@ export function createEdge(doc: Doc, diagramId: string, kind: EdgeKind, tailView
     viewData.points = `${tr.x + tr.width / 2}:${y};${hr.x + hr.width / 2}:${y}`;
   }
   const v = addChild(cur, diagramId, 'ownedViews', viewData as { _type: string });
+  if (kind.associationClass && modelId) {
+    const ac = attachAssociationClass(v.doc, diagramId, modelId, v.id, viewRect(tailView), viewRect(headView));
+    return { doc: ac.doc, viewId: v.id, modelId, classViewId: ac.classViewId };
+  }
   return { doc: v.doc, viewId: v.id, modelId };
+}
+
+/**
+ * Makes an association an association class: adds a class with the same
+ * meaning, placed above the line's midpoint, and the dashed link between them
+ * (StarUML's UMLAssociationClassLink).
+ */
+export function attachAssociationClass(doc: Doc, diagramId: string, associationId: string, associationViewId: string, a: Rect, b: Rect): { doc: Doc; classId: string; classViewId: string } {
+  const pkg = nearestPackage(doc, associationId);
+  const cls = addChild(doc, pkg, 'ownedElements', { _type: 'UMLClass', name: uniqueChildName(doc, pkg, 'AssociationClass'), visibility: 'public', isAbstract: false, isLeaf: false, attributes: [], operations: [], ownedElements: [] });
+  const link = addChild(cls.doc, cls.id, 'ownedElements', { _type: 'UMLAssociationClassLink', classSide: ref(cls.id), associationSide: ref(associationId) });
+  const mx = (a.x + a.width / 2 + b.x + b.width / 2) / 2, my = (a.y + a.height / 2 + b.y + b.height / 2) / 2;
+  const cv = addChild(link.doc, diagramId, 'ownedViews', { _type: 'UMLClassView', model: ref(cls.id), left: Math.round(mx - 80), top: Math.round(my - 150), width: 160, height: 70 });
+  const lv = addChild(cv.doc, diagramId, 'ownedViews', { _type: 'UMLAssociationClassLinkView', model: ref(link.id), tail: ref(cv.id), head: ref(associationViewId), lineStyle: 1, points: '' });
+  return { doc: lv.doc, classId: cls.id, classViewId: cv.id };
 }
 
 function nextMessageY(doc: Doc, diagramId: string, lifeline: Rect): number {
@@ -394,6 +493,7 @@ export function addAttribute(doc: Doc, ownerId: string, text = ''): { doc: Doc; 
   return addChild(doc, ownerId, 'attributes', {
     _type: 'UMLAttribute', name, visibility: parsed?.visibility ?? 'public', type: resolveType(doc, parsed?.type),
     multiplicity: parsed?.multiplicity ?? '', defaultValue: parsed?.defaultValue ?? '', isStatic: false, isReadOnly: false, isDerived: !!parsed?.isDerived,
+    ...(parsed?.modifiers ?? {}),
   });
 }
 
@@ -402,6 +502,7 @@ export function addOperation(doc: Doc, ownerId: string, text = ''): { doc: Doc; 
   const name = parsed?.name ?? uniqueChildName(doc, ownerId, 'operation');
   const op = addChild(doc, ownerId, 'operations', {
     _type: 'UMLOperation', name, visibility: parsed?.visibility ?? 'public', isStatic: false, isAbstract: false, isQuery: false, parameters: [],
+    ...(parsed?.modifiers ?? {}),
   });
   return { doc: parsed ? setParameters(op.doc, op.id, parsed.params, parsed.returnType) : op.doc, id: op.id };
 }
@@ -416,6 +517,31 @@ export function addSlot(doc: Doc, objectId: string) {
 
 export function addOperand(doc: Doc, fragmentId: string) {
   return addChild(doc, fragmentId, 'operands', { _type: 'UMLInteractionOperand', name: uniqueChildName(doc, fragmentId, 'Operand'), guard: '' });
+}
+
+/** Adds a template parameter ("T", "T: Type", "T = Default") to a classifier. */
+export function addTemplateParameter(doc: Doc, ownerId: string, text = '') {
+  const p = parseTemplateParameter(text);
+  const taken = new Set(((doc.elements[ownerId]?.templateParameters ?? []) as string[]).map((id) => doc.elements[id]?.name));
+  const name = p?.name ?? ['T', 'U', 'V', 'K', 'E'].find((n) => !taken.has(n)) ?? uniqueChildName(doc, ownerId, 'T');
+  return addChild(doc, ownerId, 'templateParameters', { _type: 'UMLTemplateParameter', name, parameterType: resolveType(doc, p?.type), defaultValue: p?.defaultValue ?? '' });
+}
+
+/** Applies "T: Type = Default" text to a template parameter. */
+export function applyTemplateParameterText(doc: Doc, id: string, text: string): Doc {
+  const p = parseTemplateParameter(text);
+  if (!p) throw new Error('Enter a template parameter like "T" or "T: Comparable".');
+  return updateElem(doc, id, { name: p.name, parameterType: resolveType(doc, p.type), defaultValue: p.defaultValue ?? '' });
+}
+
+/** Adds a constraint ("{…}", e.g. OCL) owned by an element. */
+export function addConstraint(doc: Doc, ownerId: string, specification = '') {
+  return addChild(doc, ownerId, 'ownedElements', { _type: 'UMLConstraint', name: uniqueChildName(doc, ownerId, 'Constraint'), specification });
+}
+
+/** Adds a tagged value to an element. */
+export function addTag(doc: Doc, ownerId: string) {
+  return addChild(doc, ownerId, 'tags', { _type: 'UMLTag', name: uniqueChildName(doc, ownerId, 'tag'), kind: 'string', value: '' });
 }
 
 export function addParameter(doc: Doc, opId: string) {
@@ -445,12 +571,15 @@ export function setReturnType(doc: Doc, opId: string, type: string): Doc {
 }
 
 /** Applies "+ name: Type[mult] = value" text to an attribute. */
+/** Text without a property string turns every modifier off. */
+const clearFlags = (mods: readonly (readonly [string, string])[]) => Object.fromEntries(mods.map(([k]) => [k, false]));
+
 export function applyAttributeText(doc: Doc, attrId: string, text: string): Doc {
   const p = parseAttribute(text);
   if (!p) throw new Error('Enter an attribute like "- name: Type".');
   return updateElem(doc, attrId, {
     name: p.name, ...(p.visibility ? { visibility: p.visibility } : {}), type: resolveType(doc, p.type),
-    multiplicity: p.multiplicity ?? '', defaultValue: p.defaultValue ?? '', isDerived: !!p.isDerived,
+    multiplicity: p.multiplicity ?? '', defaultValue: p.defaultValue ?? '', isDerived: !!p.isDerived, ...(p.modifiers ?? clearFlags(ATTRIBUTE_MODIFIERS)),
   });
 }
 
@@ -458,7 +587,7 @@ export function applyAttributeText(doc: Doc, attrId: string, text: string): Doc 
 export function applyOperationText(doc: Doc, opId: string, text: string): Doc {
   const p = parseOperation(text);
   if (!p) throw new Error('Enter an operation like "+ name(arg: Type): Result".');
-  const cur = updateElem(doc, opId, { name: p.name, ...(p.visibility ? { visibility: p.visibility } : {}) });
+  const cur = updateElem(doc, opId, { name: p.name, ...(p.visibility ? { visibility: p.visibility } : {}), ...(p.modifiers ?? clearFlags(OPERATION_MODIFIERS)) });
   return setParameters(cur, opId, p.params, p.returnType);
 }
 

@@ -6,7 +6,7 @@ import { navigability, stereotypeText, transitionLabel, visibilitySymbol } from 
 import { center, clipToOutline, obliqueRoute, parsePoints, rectilinearRoute, selfLoopRoute, type Pt } from './geometry';
 import type { NodeLayout } from './layout';
 
-export type Head = 'none' | 'open' | 'filled' | 'triangle' | 'diamond' | 'filledDiamond' | 'cross';
+export type Head = 'none' | 'open' | 'filled' | 'triangle' | 'diamond' | 'filledDiamond' | 'cross' | 'socket';
 
 export interface EdgeLabel { text: string; at: 'middle' | 'tail' | 'head'; side?: 1 | -1; slot?: 0 | 1 }
 
@@ -85,6 +85,12 @@ function aggregationHead(end: Elem | undefined): Head {
   return navigability(end.navigable) === 'navigable' ? 'open' : 'none';
 }
 
+/** True when the edge ends at an interface drawn as a ball. */
+function endsAtBall(doc: Doc, view: Elem): boolean {
+  const head = topView(doc, refId(view.head));
+  return head?._type === 'UMLInterfaceView' && head.stereotypeDisplay === 'icon';
+}
+
 export function edgeStyle(doc: Doc, view: Elem, points: Pt[], seq: Map<string, number>): EdgeLayout {
   const m = modelOf(doc, view);
   const base: EdgeLayout = { view, model: m, points, dashed: false, tailHead: 'none', headHead: 'none', labels: [] };
@@ -103,9 +109,20 @@ export function edgeStyle(doc: Doc, view: Elem, points: Pt[], seq: Map<string, n
     case 'UMLGeneralizationView':
       return { ...base, headHead: 'triangle', labels: withName([]) };
     case 'UMLInterfaceRealizationView': case 'UMLRealizationView': case 'UMLComponentRealizationView':
+      // Provided interface: a plain line to the ball (lollipop).
+      if (endsAtBall(doc, view)) return { ...base, labels: withName([]) };
       return { ...base, dashed: true, headHead: 'triangle', labels: withName([]) };
     case 'UMLDependencyView': case 'UMLAbstractionView': case 'UMLDeploymentView':
+      // Required interface: a socket cupping the ball.
+      if (view._type === 'UMLDependencyView' && endsAtBall(doc, view)) {
+        const n = points.length, a = points[n - 2], b = points[n - 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const pts = [...points.slice(0, -1), { x: b.x - ((b.x - a.x) / len) * 4, y: b.y - ((b.y - a.y) / len) * 4 }];
+        return { ...base, points: pts, headHead: 'socket', labels: withName([]) };
+      }
       return { ...base, dashed: true, headHead: 'open', labels: withName([]) };
+    case 'UMLAssociationClassLinkView':
+      return { ...base, dashed: true };
     case 'UMLIncludeView':
       return { ...base, dashed: true, headHead: 'open', labels: [mid('«include»', 1), ...(name ? [mid(name)] : [])] };
     case 'UMLExtendView':

@@ -49,9 +49,32 @@
                 <tr><td><code>+tags: String[*]</code></td><td>A public attribute with multiplicity <code>*</code></td></tr>
                 <tr><td><code>+renew(days: Integer): void</code></td><td>A public operation with one parameter and a return type</td></tr>
                 <tr><td><code>+isAvailable(): Boolean</code></td><td>A public operation returning Boolean</td></tr>
+                <tr><td><code>-id: String {readOnly, id}</code></td><td>A read-only identifying attribute. Also <code>{ordered}</code> and <code>{unique}</code></td></tr>
+                <tr><td><code>+total(): Money {query}</code></td><td>A query operation (no side effects)</td></tr>
+                <tr><td><code>+find(id: String): T</code></td><td>An operation that uses a template parameter <code>T</code></td></tr>
               </tbody>
             </table>
           </div>
+
+          <h3 id="advanced" class="reveal">Advanced modelling</h3>
+          <div class="table-wrap reveal">
+            <table class="compare notation">
+              <thead><tr><th scope="col">To model</th><th scope="col">Do this</th></tr></thead>
+              <tbody>
+                <tr><td>Generic class</td><td>Under <em>Template parameters</em> in Properties, add one such as <code>T</code>, <code>K: Comparable</code> or <code>N: Integer = 10</code></td></tr>
+                <tr><td>Constraint</td><td>Under <em>Constraints</em>, add one. It shows as <code>{…}</code> under the class name</td></tr>
+                <tr><td>Tagged value</td><td>Under <em>Tagged values</em> on any element: a name, then a string, number, boolean or reference value</td></tr>
+                <tr><td>Association class</td><td>Use <em>Association Class</em> in the toolbox and drag between two classes</td></tr>
+                <tr><td>Provided / required interface</td><td>Select the interface and tick <em>Draw as ball (lollipop)</em>. Realize it to provide it; depend on it to require it (socket)</td></tr>
+                <tr><td>Composite state</td><td>Draw states inside a state. <em>Make orthogonal</em> / <em>Add region</em> splits it into concurrent regions</td></tr>
+                <tr><td>Entry/do/exit behaviour</td><td>Fill in <em>entry</em>, <em>do</em> and <em>exit</em> under <em>State</em>. Separate several with <code>;</code></td></tr>
+                <tr><td>Entry/exit point</td><td>Drop one on a state’s border. It snaps to the border and belongs to that state</td></tr>
+                <tr><td>Pin</td><td>Drop an input or output pin on an action’s border. Object flows go out of output pins and into input pins</td></tr>
+                <tr><td>Activation bars</td><td>Automatic from synchronous calls and replies. Untick <em>Show activation</em> on the diagram to hide them</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="reveal"><a href="app/?example=advanced">Open the advanced example</a> to see each of these in a real model.</p>
 
           <h2 id="files" class="reveal">Saving &amp; export</h2>
           <div class="mini-grid">

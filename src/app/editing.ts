@@ -16,7 +16,7 @@ import {
 } from '../model/project';
 import { buildScene } from '../diagram/render';
 import { parsePoints, rectContains, serializePoints, type Pt } from '../diagram/geometry';
-import { CONTAINER_SHAPES, FIXED_SHAPES, type NodeLayout } from '../diagram/layout';
+import { BOUNDARY_SHAPES, CONTAINER_SHAPES, FIXED_SHAPES, type NodeLayout } from '../diagram/layout';
 import { useProject } from '../store/projectStore';
 import { useWorkspace } from '../store/workspaceStore';
 
@@ -69,7 +69,7 @@ export function createNodeAt(tool: string, at: Pt, size?: { width: number; heigh
   return viewId;
 }
 
-const FIXED_NAMELESS = new Set(['UMLInitialNode', 'UMLActivityFinalNode', 'UMLFlowFinalNode', 'UMLForkNode', 'UMLDecisionNode', 'UMLInitialState', 'UMLFinalState', 'UMLChoice', 'UMLHistoryState', 'UMLJunction', 'UMLTimeRuler']);
+const FIXED_NAMELESS = new Set(['UMLInitialNode', 'UMLActivityFinalNode', 'UMLFlowFinalNode', 'UMLForkNode', 'UMLDecisionNode', 'UMLInitialState', 'UMLFinalState', 'UMLChoice', 'UMLHistoryState', 'UMLJunction', 'UMLTimeRuler', 'UMLDeepHistoryState', 'UMLForkState', 'UMLJoinState', 'UMLTerminate']);
 
 export function connectViews(tool: string, tailViewId: string, headViewId: string, y?: number): string | null {
   const diagram = activeDiagram();
@@ -77,16 +77,22 @@ export function connectViews(tool: string, tailViewId: string, headViewId: strin
   const { edge } = resolveTool(tool, diagram._type);
   if (!edge) return null;
   let viewId: string | null = null;
+  let classViewId: string | undefined;
   try {
     pj().apply(`Create ${edge.label}`, (doc) => {
       const r = createEdge(doc, diagram._id, edge, tailViewId, headViewId, { y });
       viewId = r.viewId;
+      classViewId = r.classViewId;
       return r.doc;
     });
   } catch (err) {
     return fail(err);
   }
-  if (viewId) {
+  if (classViewId) {
+    // An association class: name the new class straight away.
+    selectViews([classViewId]);
+    ws().setInlineEdit({ viewId: classViewId, target: 'name' });
+  } else if (viewId) {
     selectViews([viewId]);
     if (edge.modelType === 'UMLMessage') ws().setInlineEdit({ viewId, target: 'name' });
   }
@@ -125,9 +131,11 @@ export function movableSet(doc: Doc, diagramId: string, viewIds: string[]): { no
   const addWithContents = (l: NodeLayout) => {
     if (nodes.has(l.view._id)) return;
     nodes.add(l.view._id);
-    if (!CONTAINER_SHAPES.has(l.shape)) return;
     for (const other of scene.nodes) {
-      if (other.view._id !== l.view._id && rectContains(l.rect, other.rect) && other.rect.width * other.rect.height < l.rect.width * l.rect.height) addWithContents(other);
+      if (other.view._id === l.view._id) continue;
+      // Ports, pins and entry/exit points on the border belong to the shape they sit on.
+      if (BOUNDARY_SHAPES.has(other.shape) && l.model && other.model?._parent === l.model._id) { addWithContents(other); continue; }
+      if (CONTAINER_SHAPES.has(l.shape) && rectContains(l.rect, other.rect) && other.rect.width * other.rect.height < l.rect.width * l.rect.height) addWithContents(other);
     }
   };
   for (const id of viewIds) {

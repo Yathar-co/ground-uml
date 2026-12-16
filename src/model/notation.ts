@@ -17,13 +17,22 @@ export function typeName(doc: Doc, type: unknown): string {
   return typeof type === 'string' ? type : '';
 }
 
+/** Attribute modifiers written in braces after the attribute: {readOnly, ordered, unique, id}. */
+export const ATTRIBUTE_MODIFIERS: [key: string, word: string][] = [['isReadOnly', 'readOnly'], ['isOrdered', 'ordered'], ['isUnique', 'unique'], ['isID', 'id']];
+
+/** " {readOnly, ordered}" or "" for the modifiers that are set. */
+export function propertyString(el: Elem, modifiers: [string, string][]): string {
+  const words = modifiers.filter(([k]) => el[k] === true).map(([, w]) => w);
+  return words.length ? ` {${words.join(', ')}}` : '';
+}
+
 export function formatAttribute(doc: Doc, a: Elem, showVisibility = true): string {
   const vis = showVisibility ? visibilitySymbol(a.visibility) : '';
   const derived = a.isDerived ? '/' : '';
   const type = typeName(doc, a.type);
   const mult = a.multiplicity ? `[${a.multiplicity}]` : '';
   const def = a.defaultValue ? ` = ${a.defaultValue}` : '';
-  return `${vis}${derived}${a.name ?? ''}${type ? `: ${type}` : ''}${mult}${def}`;
+  return `${vis}${derived}${a.name ?? ''}${type ? `: ${type}` : ''}${mult}${def}${propertyString(a, ATTRIBUTE_MODIFIERS)}`;
 }
 
 export function formatParameter(doc: Doc, p: Elem): string {
@@ -41,7 +50,60 @@ export function formatOperation(doc: Doc, op: Elem, showVisibility = true): stri
   const { params, ret } = operationParams(doc, op);
   const vis = showVisibility ? visibilitySymbol(op.visibility) : '';
   const r = ret ? typeName(doc, ret.type) : '';
-  return `${vis}${op.name ?? ''}(${params.map((p) => formatParameter(doc, p)).join(', ')})${r ? `: ${r}` : ''}`;
+  return `${vis}${op.name ?? ''}(${params.map((p) => formatParameter(doc, p)).join(', ')})${r ? `: ${r}` : ''}${propertyString(op, OPERATION_MODIFIERS)}`;
+}
+
+/** Operation modifiers written in braces: {query}. */
+export const OPERATION_MODIFIERS: [key: string, word: string][] = [['isQuery', 'query']];
+
+/** Splits a trailing "{a, b}" property string off a feature's text. */
+/** Text without braces means no modifiers, so editing the text can also remove them. */
+function takeModifiers(s: string, modifiers: [string, string][]): { rest: string; flags: Record<string, boolean>; braces: boolean } {
+  const m = s.match(/\{([^{}]*)\}\s*$/);
+  const words = m ? m[1].split(',').map((w) => w.trim().toLowerCase()).filter(Boolean) : [];
+  const flags: Record<string, boolean> = {};
+  for (const [k, w] of modifiers) flags[k] = words.includes(w.toLowerCase());
+  return { rest: m ? s.slice(0, m.index).trim() : s, flags, braces: !!m };
+}
+
+// ---- Templates, constraints, tagged values -----------------------------------------------
+
+/** "T", "T: Comparable", "N: Integer = 10" for one template parameter. */
+export function formatTemplateParameter(doc: Doc, p: Elem): string {
+  const type = typeName(doc, p.parameterType);
+  return `${p.name ?? ''}${type ? `: ${type}` : ''}${p.defaultValue ? ` = ${p.defaultValue}` : ''}`;
+}
+
+/** The text shown in a classifier's template box: "K, V: Comparable". */
+export function templateSignature(doc: Doc, el: Elem | undefined): string {
+  const ps = ((el?.templateParameters ?? []) as string[]).map((id) => doc.elements[id]).filter(Boolean);
+  return ps.map((p) => formatTemplateParameter(doc, p)).join(', ');
+}
+
+/** Parses "T", "T: Type", "T = Default" or "T: Type = Default". */
+export function parseTemplateParameter(text: string): { name: string; type?: string; defaultValue?: string } | null {
+  let s = text.trim();
+  if (!s) return null;
+  let defaultValue: string | undefined;
+  const eq = s.indexOf('=');
+  if (eq >= 0) { defaultValue = s.slice(eq + 1).trim() || undefined; s = s.slice(0, eq).trim(); }
+  const colon = s.indexOf(':');
+  const type = colon >= 0 ? s.slice(colon + 1).trim() || undefined : undefined;
+  const name = (colon >= 0 ? s.slice(0, colon) : s).trim();
+  return name ? { name, type, defaultValue } : null;
+}
+
+/** Constraints owned by an element, as "{specification}" lines. */
+export function constraintTexts(doc: Doc, el: Elem | undefined): string[] {
+  return ((el?.ownedElements ?? []) as string[]).map((id) => doc.elements[id])
+    .filter((c) => c?._type === 'UMLConstraint' && String(c.specification ?? '').trim())
+    .map((c) => `{${String(c.specification).trim()}}`);
+}
+
+/** "name = value" for a tagged value. */
+export function formatTag(doc: Doc, t: Elem): string {
+  const v = t.kind === 'reference' ? typeName(doc, t.reference) : t.kind === 'boolean' ? String(!!t.checked) : t.kind === 'number' ? String(t.number ?? 0) : String(t.value ?? '');
+  return `${t.name ?? ''} = ${v}`;
 }
 
 export interface ParsedAttribute {
@@ -51,13 +113,16 @@ export interface ParsedAttribute {
   multiplicity?: string;
   defaultValue?: string;
   isDerived?: boolean;
+  /** Modifiers from a "{…}" property string; absent when the text has none. */
+  modifiers?: Record<string, boolean>;
 }
 
-/** Parses "+ name: Type[0..*] = value" (every part but the name is optional). */
+/** Parses "+ name: Type[0..*] = value {readOnly}" (every part but the name is optional). */
 export function parseAttribute(text: string): ParsedAttribute | null {
-  let s = text.trim();
+  const taken = takeModifiers(text.trim(), ATTRIBUTE_MODIFIERS);
+  let s = taken.rest;
   if (!s) return null;
-  const out: ParsedAttribute = { name: '' };
+  const out: ParsedAttribute = { name: '', ...(taken.braces || Object.values(taken.flags).some(Boolean) ? { modifiers: taken.flags } : {}) };
   if (FROM_SYMBOL[s[0]]) { out.visibility = FROM_SYMBOL[s[0]]; s = s.slice(1).trim(); }
   if (s.startsWith('/')) { out.isDerived = true; s = s.slice(1).trim(); }
   const eq = s.indexOf('=');
@@ -71,13 +136,14 @@ export function parseAttribute(text: string): ParsedAttribute | null {
 }
 
 export interface ParsedParameter { name: string; type?: string; direction?: string; defaultValue?: string }
-export interface ParsedOperation { visibility?: Visibility; name: string; params: ParsedParameter[]; returnType?: string }
+export interface ParsedOperation { visibility?: Visibility; name: string; params: ParsedParameter[]; returnType?: string; modifiers?: Record<string, boolean> }
 
-/** Parses "+ name(a: int, out b: String): Type". */
+/** Parses "+ name(a: int, out b: String): Type {query}". */
 export function parseOperation(text: string): ParsedOperation | null {
-  let s = text.trim();
+  const taken = takeModifiers(text.trim(), OPERATION_MODIFIERS);
+  let s = taken.rest;
   if (!s) return null;
-  const out: ParsedOperation = { name: '', params: [] };
+  const out: ParsedOperation = { name: '', params: [], ...(taken.braces || Object.values(taken.flags).some(Boolean) ? { modifiers: taken.flags } : {}) };
   if (FROM_SYMBOL[s[0]]) { out.visibility = FROM_SYMBOL[s[0]]; s = s.slice(1).trim(); }
   const open = s.indexOf('(');
   if (open < 0) {
@@ -140,6 +206,8 @@ export function transitionLabel(doc: Doc, t: Elem): string {
 export const MESSAGE_SORTS = ['synchCall', 'asynchCall', 'asynchSignal', 'reply', 'createMessage', 'deleteMessage'] as const;
 export const AGGREGATIONS = ['none', 'shared', 'composite'] as const;
 export const NAVIGABILITY = ['unspecified', 'navigable', 'nonnavigable'] as const;
+export const ACTION_KINDS = ['opaque', 'sendSignal', 'acceptSignal', 'acceptEvent', 'timeEvent', 'structured', 'create', 'destroy', 'read', 'write'] as const;
+export const TAG_KINDS = ['string', 'boolean', 'number', 'reference'] as const;
 export const INTERACTION_OPERATORS = ['alt', 'opt', 'loop', 'par', 'break', 'critical', 'neg', 'assert', 'strict', 'seq', 'ignore', 'consider'] as const;
 
 /** Normalizes older boolean navigability values found in some files. */

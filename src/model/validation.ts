@@ -21,6 +21,112 @@ const NAMED = new Set([
   'UMLActivity', 'UMLStateMachine', 'UMLInteraction', 'UMLCollaboration', 'UMLObject', 'UMLPort',
 ]);
 
+const MULTIPLICITY = /^(\*|\d+|\d+\.\.(\d+|\*))$/;
+
+/** Upper bound of a multiplicity ("0..1" → 1, "*" → Infinity), or null when unspecified/invalid. */
+function upperBound(m: unknown): number | null {
+  const t = String(m ?? '').trim();
+  if (!t || !MULTIPLICITY.test(t)) return null;
+  const upper = t.includes('..') ? t.split('..')[1] : t;
+  return upper === '*' ? Infinity : Number(upper);
+}
+
+type Add = (severity: Severity, el: Elem, rule: string, message: string) => void;
+
+/** Well-formedness rules for templates, constraints, compositions, state machines and activities. */
+function advancedRules(doc: Doc, add: Add) {
+  const els = Object.values(doc.elements);
+  const get = (v: unknown) => doc.elements[refId(v) ?? ''];
+  const outgoing = new Map<string, Elem[]>(), incoming = new Map<string, Elem[]>();
+  for (const el of els) {
+    if (el._type !== 'UMLTransition' && el._type !== 'UMLControlFlow' && el._type !== 'UMLObjectFlow') continue;
+    const s = refId(el.source), t = refId(el.target);
+    if (s) outgoing.set(s, [...(outgoing.get(s) ?? []), el]);
+    if (t) incoming.set(t, [...(incoming.get(t) ?? []), el]);
+  }
+
+  for (const el of els) {
+    if (isViewType(el._type)) continue;
+    const n = String(el.name ?? '').trim() || typeLabel(el._type, el);
+
+    // Templates: parameter names must be distinct.
+    const tps = ((el.templateParameters ?? []) as string[]).map((id) => doc.elements[id]).filter(Boolean);
+    const seen = new Set<string>();
+    for (const p of tps) {
+      const pn = String(p.name ?? '').trim();
+      if (!pn) add('error', p, 'template-parameter-name', `A template parameter of ${n} has no name.`);
+      else if (seen.has(pn)) add('error', p, 'template-parameter-duplicate', `${n} has more than one template parameter named "${pn}".`);
+      seen.add(pn);
+    }
+
+    switch (el._type) {
+      case 'UMLConstraint':
+        if (!String(el.specification ?? '').trim()) add('warning', el, 'constraint-empty', `Constraint ${el.name ?? ''} on ${doc.elements[el._parent ?? '']?.name ?? 'an element'} has no specification.`);
+        break;
+      case 'UMLTag':
+        if (!String(el.name ?? '').trim()) add('warning', el, 'tag-name', 'A tagged value has no name.');
+        break;
+      case 'UMLAttribute':
+        if (el.multiplicity && !MULTIPLICITY.test(String(el.multiplicity).trim())) add('warning', el, 'multiplicity', `Multiplicity "${el.multiplicity}" of ${n} is not of the form 1, 0..1, 1..*, *.`);
+        if (el.isDerived && el.defaultValue) add('info', el, 'derived-default', `${n} is derived, so its default value is never used.`);
+        break;
+      case 'UMLOperation':
+        if (el.isStatic && el.isAbstract) add('error', el, 'static-abstract', `Operation ${n} cannot be both static and abstract.`);
+        break;
+      case 'UMLGeneralization': {
+        const parent = get(el.target);
+        if (parent?.isLeaf) add('error', el, 'leaf-specialized', `${parent.name} is marked Leaf (final), so ${get(el.source)?.name ?? 'nothing'} cannot specialize it.`);
+        break;
+      }
+      case 'UMLObject': {
+        const cls = get(el.classifier);
+        if (cls && (cls.isAbstract || cls._type === 'UMLInterface')) add('warning', el, 'abstract-instance', `Object ${n} is an instance of ${cls._type === 'UMLInterface' ? 'interface' : 'abstract class'} ${cls.name}.`);
+        break;
+      }
+      case 'UMLAssociation': {
+        // A part belongs to at most one whole: the whole end of a composition allows at most 1.
+        for (const [whole, part] of [[el.end1, el.end2], [el.end2, el.end1]] as const) {
+          const w = doc.elements[whole ?? ''], p = doc.elements[part ?? ''];
+          if (w?.aggregation !== 'composite') continue;
+          const ub = upperBound(w.multiplicity);
+          if (ub !== null && ub > 1) add('error', el, 'composition-multiplicity', `In the composition between ${get(w.reference)?.name ?? '?'} and ${get(p?.reference)?.name ?? '?'}, the whole's multiplicity "${w.multiplicity}" allows a part to belong to several wholes; use 1 or 0..1.`);
+        }
+        break;
+      }
+      case 'UMLAssociationClassLink': {
+        const a = get(el.associationSide), c = get(el.classSide);
+        if (!a || a._type !== 'UMLAssociation' || !c) add('error', el, 'association-class', 'An association class link must join a class to an association.');
+        break;
+      }
+      case 'UMLPseudostate': {
+        const out = outgoing.get(el._id) ?? [], inc = incoming.get(el._id) ?? [];
+        if (el.kind === 'fork' && (out.length < 2 || inc.length !== 1)) add('warning', el, 'fork-arity', `Fork ${n} should have one incoming and at least two outgoing transitions.`);
+        if (el.kind === 'join' && (inc.length < 2 || out.length !== 1)) add('warning', el, 'join-arity', `Join ${n} should have at least two incoming and one outgoing transition.`);
+        if (el.kind === 'initial' && out.length !== 1) add('warning', el, 'initial-outgoing', `Initial state ${String(el.name ?? '')} should have exactly one outgoing transition.`.replace('  ', ' '));
+        if (el.kind === 'choice') unguarded(el, out, 'transition');
+        break;
+      }
+      case 'UMLDecisionNode':
+        unguarded(el, outgoing.get(el._id) ?? [], 'flow');
+        break;
+      case 'UMLRegion': {
+        const vertices = ((el.vertices ?? []) as string[]).map((id) => doc.elements[id]).filter(Boolean);
+        const owner = doc.elements[el._parent ?? ''];
+        if (vertices.length && !vertices.some((v) => v._type === 'UMLPseudostate' && v.kind === 'initial')) {
+          add('info', owner ?? el, 'region-initial', `A region of ${owner?.name ?? 'the state machine'} has states but no initial state.`);
+        }
+        break;
+      }
+    }
+  }
+
+  function unguarded(el: Elem, out: Elem[], what: string) {
+    if (out.length < 2) return;
+    const missing = out.filter((f) => !String(f.guard ?? '').trim());
+    if (missing.length) add('warning', el, 'unguarded-branch', `${typeLabel(el._type, el)} ${String(el.name ?? '').trim()} has ${missing.length} outgoing ${what}${missing.length === 1 ? '' : 's'} without a guard; give each branch a condition (or [else]).`.replace('  ', ' '));
+  }
+}
+
 export function validateModel(doc: Doc): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const add = (severity: Severity, el: Elem, rule: string, message: string) => issues.push({ severity, elementId: el._id, rule, message });
@@ -96,6 +202,8 @@ export function validateModel(doc: Doc): ValidationIssue[] {
       if (s && !STATE_VERTEX_TYPES.has(s._type)) add('error', el, 'transition-source', 'Transition source is not a state.');
     }
   }
+
+  advancedRules(doc, add);
 
   // Generalization cycles.
   const parents = new Map<string, string[]>();

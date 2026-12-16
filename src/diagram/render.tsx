@@ -3,12 +3,12 @@
 // exported file looks exactly like the editor.
 
 import type { ReactNode } from 'react';
-import { childrenIn, isViewType, type Doc, type Elem } from '../model/core';
-import { diagramViews, isEdgeView } from '../model/project';
+import { childrenIn, isViewType, refId, type Doc, type Elem } from '../model/core';
+import { diagramViews, isEdgeView, messageY, modelOf, stateActivities, stateRegionBands, STATE_HEADER_H, topView } from '../model/project';
 import { edgeRoute, edgeStyle, messageNumbers, type EdgeLayout, type Head } from './edges';
-import { center, endLabelPosition, pointAlong, polylinePath, unionRect, type Pt } from './geometry';
+import { center, clipToOutline, endLabelPosition, pointAlong, polylinePath, unionRect, type Pt } from './geometry';
 import {
-  compartmentHeight, FONT_FAMILY, FONT_SIZE, HEADER_PAD, lifelineLabel, LINE_H, nodeLayout, objectHeader, objectRows, ROW_PAD_X,
+  compartmentHeight, FONT_FAMILY, FONT_SIZE, HEADER_PAD, lifelineLabel, LINE_H, nodeLayout, objectHeader, objectRows, ROW_PAD_X, templateBox,
   type NodeLayout, type Shape,
 } from './layout';
 import type { Rect } from '../model/project';
@@ -18,13 +18,16 @@ export const DEFAULT_FILL = '#ffffff';
 export const DEFAULT_TEXT = '#16191d';
 export const PAPER = '#ffffff';
 
-const BACKGROUND_SHAPES = new Set<Shape>(['package', 'subject', 'swimlane', 'fragment', 'frame']);
+// States are drawn underneath too, so substates drawn inside a composite state stay visible.
+const BACKGROUND_SHAPES = new Set<Shape>(['package', 'subject', 'swimlane', 'fragment', 'frame', 'state']);
 
 export interface Scene {
   nodes: NodeLayout[];
   edges: EdgeLayout[];
   layouts: Map<string, NodeLayout>;
   bounds: Rect | null;
+  /** Execution specifications (activation bars) on sequence lifelines. */
+  activations: Rect[];
 }
 
 /** Lays out every view of a diagram. */
@@ -46,15 +49,114 @@ export function buildScene(doc: Doc, diagramId: string, overrides?: Map<string, 
   const fg = nodes.filter((n) => !BACKGROUND_SHAPES.has(n.shape));
   const seq = messageNumbers(views);
   const edges: EdgeLayout[] = [];
+  const byView = new Map<string, EdgeLayout>();
   for (const v of views) {
-    if (!isEdgeView(v)) continue;
+    if (!isEdgeView(v) || v._type === 'UMLAssociationClassLinkView') continue;
     const pts = edgeRoute(doc, v, layouts);
-    if (pts && pts.length >= 2) edges.push(edgeStyle(doc, v, pts, seq));
+    if (pts && pts.length >= 2) {
+      const e = edgeStyle(doc, v, pts, seq);
+      edges.push(e);
+      byView.set(v._id, e);
+    }
   }
+  // An association class's dashed line runs from the class to the middle of its association.
+  for (const v of views) {
+    if (v._type !== 'UMLAssociationClassLinkView') continue;
+    const cls = layouts.get(topView(doc, refId(v.tail))?._id ?? '');
+    const assoc = byView.get(refId(v.head) ?? '');
+    if (!cls || !assoc) continue;
+    const mid = pointAlong(assoc.points, 0.5).p;
+    edges.push(edgeStyle(doc, v, [clipToOutline(cls.rect, cls.outline, mid), mid], seq));
+  }
+  const diagram = doc.elements[diagramId];
+  const activations = diagram?._type === 'UMLSequenceDiagram' && diagram.showActivation !== false ? activationBars(doc, views, layouts, edges) : [];
   const rects = [...nodes.map((n) => n.rect), ...edges.map((e) => pointsRect(e.points))];
-  // Actor names are drawn below the figure.
-  for (const n of nodes) if (n.shape === 'actor') rects.push({ ...n.rect, height: n.rect.height + 20 });
-  return { nodes: [...bg, ...fg], edges, layouts, bounds: unionRect(rects) };
+  for (const n of nodes) {
+    // Names drawn below the figure, and template boxes above the corner.
+    if (n.shape === 'actor' || n.shape === 'lollipop' || n.shape === 'timeEvent') rects.push({ x: n.rect.x - 30, y: n.rect.y, width: n.rect.width + 60, height: n.rect.height + 20 });
+    if (n.classifier?.template) rects.push(templateBox(n.rect, n.classifier.template));
+  }
+  return { nodes: [...bg, ...fg], edges, layouts, bounds: unionRect(rects), activations };
+}
+
+const BAR_W = 10;
+
+/**
+ * Activation bars worked out from the messages: a synchronous call activates
+ * the receiver until its reply (and the caller, if it was idle); an
+ * asynchronous message gives the receiver a short activation. Message ends
+ * are moved to the edge of the bar they meet.
+ */
+function activationBars(doc: Doc, views: Elem[], layouts: Map<string, NodeLayout>, edges: EdgeLayout[]): Rect[] {
+  interface Bar { lifeline: string; start: number; end?: number; depth: number; caller?: Bar }
+  const msgs = views.filter((v) => v._type === 'UMLSeqMessageView')
+    .map((v) => ({ v, y: messageY(v) ?? 0, sort: String(modelOf(doc, v)?.messageSort ?? 'synchCall'), from: topView(doc, refId(v.tail))?._id ?? '', to: topView(doc, refId(v.head))?._id ?? '' }))
+    .filter((m) => layouts.get(m.from)?.shape === 'lifeline' && layouts.get(m.to)?.shape === 'lifeline')
+    .sort((a, b) => a.y - b.y);
+  if (!msgs.length) return [];
+  const open = new Map<string, Bar[]>();
+  const bars: Bar[] = [];
+  const stack = (id: string) => { if (!open.has(id)) open.set(id, []); return open.get(id)!; };
+  const push = (lifeline: string, start: number, caller?: Bar) => {
+    const s = stack(lifeline);
+    const bar: Bar = { lifeline, start, depth: s.length, caller };
+    s.push(bar);
+    bars.push(bar);
+    return bar;
+  };
+  const lastY = msgs[msgs.length - 1].y;
+  for (const m of msgs) {
+    if (m.sort === 'synchCall') {
+      let caller: Bar | undefined;
+      if (!stack(m.from).length) caller = push(m.from, m.y - 6);
+      if (m.from !== m.to || stack(m.to).length) push(m.to, m.y, caller);
+      else push(m.to, m.y + 4, caller);
+    } else if (m.sort === 'reply') {
+      const s = stack(m.from);
+      const bar = s.pop();
+      if (bar) {
+        bar.end = m.y;
+        if (bar.caller && bar.caller.end === undefined) {
+          const cs = stack(bar.caller.lifeline);
+          if (cs[cs.length - 1] === bar.caller) { cs.pop(); bar.caller.end = m.y + 6; }
+        }
+      }
+    } else if (m.sort === 'asynchCall' || m.sort === 'asynchSignal') {
+      const b = push(m.to, m.y);
+      stack(m.to).pop();
+      b.end = m.y + 26;
+    }
+  }
+  for (const b of bars) if (b.end === undefined) b.end = Math.max(b.start + 26, lastY + 20);
+
+  const rects = bars.map((b) => {
+    const l = layouts.get(b.lifeline)!;
+    const cx = l.rect.x + l.rect.width / 2;
+    return { lifeline: b.lifeline, depth: b.depth, rect: { x: cx - BAR_W / 2 + b.depth * (BAR_W / 2), y: b.start, width: BAR_W, height: Math.max(8, b.end! - b.start) } };
+  });
+  // Messages meet the outside edge of the deepest bar they touch.
+  for (const e of edges) {
+    if (e.view._type !== 'UMLSeqMessageView') continue;
+    if (e.points.length === 4) {
+      // A message to self loops out from the right edge of the bar.
+      const lifeline = topView(doc, refId(e.view.tail))?._id ?? '';
+      const ys = [e.points[0].y, e.points[3].y];
+      const at = (y: number) => rects.filter((r) => r.lifeline === lifeline && y >= r.rect.y - 1 && y <= r.rect.y + r.rect.height + 1).sort((a, b) => b.depth - a.depth)[0];
+      const [from, to] = ys.map(at);
+      const cx = e.points[0].x;
+      e.points = e.points.map((p, i) => ({ x: i === 0 && from ? from.rect.x + from.rect.width : i === 3 && to ? to.rect.x + to.rect.width : p.x + (from ? from.rect.x + from.rect.width - cx : 0), y: p.y }));
+      continue;
+    }
+    if (e.points.length !== 2) continue;
+    const ends: [number, string][] = [[0, topView(doc, refId(e.view.tail))?._id ?? ''], [1, topView(doc, refId(e.view.head))?._id ?? '']];
+    for (const [i, lifeline] of ends) {
+      const p = e.points[i], other = e.points[1 - i];
+      const hit = rects.filter((r) => r.lifeline === lifeline && p.y >= r.rect.y - 1 && p.y <= r.rect.y + r.rect.height + 1).sort((a, b) => b.depth - a.depth)[0];
+      if (!hit) continue;
+      e.points[i] = { x: other.x > p.x ? hit.rect.x + hit.rect.width : hit.rect.x, y: p.y };
+    }
+  }
+  return rects.map((r) => r.rect);
 }
 
 function pointsRect(points: Pt[]): Rect {
@@ -137,8 +239,87 @@ export function NodeShape({ doc, layout }: { doc: Doc; layout: NodeLayout }) {
         ));
         y += compartmentHeight(c);
       });
+      if (cl.template) {
+        const b = templateBox(r, cl.template);
+        out.push(<rect key="tpl" x={b.x} y={b.y} width={b.width} height={b.height} fill={fill} stroke={line} strokeDasharray="4 3" />);
+        out.push(<T key="tplt" x={b.x + 7} y={b.y + b.height / 2} italic fill={text}>{cl.template}</T>);
+      }
       return <g>{out}</g>;
     }
+    case 'lollipop':
+      return (
+        <g>
+          <circle cx={cx} cy={cy} r={r.width / 2} fill={fill} stroke={line} strokeWidth={1.4} />
+          <T x={cx} y={r.y + r.height + 12} anchor="middle" fill={text}>{name}</T>
+        </g>
+      );
+    case 'pin':
+      return (
+        <g>
+          <rect x={r.x} y={r.y} width={r.width} height={r.height} fill={fill} stroke={line} />
+          {m?._type === 'UMLOutputPin'
+            ? <path d={`M${r.x + 4} ${cy - 3}l4 3-4 3`} fill="none" stroke={line} />
+            : <path d={`M${r.x + 5} ${cy - 3}l4 3-4 3`} fill="none" stroke={line} strokeOpacity={0.45} />}
+          {name && <T x={r.x + r.width + 4} y={r.y - 6} fill={text} size={11}>{name}</T>}
+        </g>
+      );
+    case 'entryPoint':
+      return (
+        <g>
+          <circle cx={cx} cy={cy} r={r.width / 2} fill={fill} stroke={line} strokeWidth={1.3} />
+          {name && <T x={r.x + r.width + 4} y={r.y - 6} fill={text} size={11}>{name}</T>}
+        </g>
+      );
+    case 'exitPoint': {
+      const k = r.width / 2 * 0.62;
+      return (
+        <g stroke={line}>
+          <circle cx={cx} cy={cy} r={r.width / 2} fill={fill} strokeWidth={1.3} />
+          <path d={`M${cx - k} ${cy - k}L${cx + k} ${cy + k}M${cx + k} ${cy - k}L${cx - k} ${cy + k}`} />
+          {name && <T x={r.x + r.width + 4} y={r.y - 6} fill={text} size={11}>{name}</T>}
+        </g>
+      );
+    }
+    case 'terminate':
+      return (
+        <g>
+          <rect x={r.x} y={r.y} width={r.width} height={r.height} fill="transparent" />
+          <path d={`M${r.x} ${r.y}L${r.x + r.width} ${r.y + r.height}M${r.x + r.width} ${r.y}L${r.x} ${r.y + r.height}`} stroke={line} strokeWidth={2} />
+        </g>
+      );
+    case 'sendSignal': {
+      const tip = Math.min(18, r.height / 2);
+      return (
+        <g>
+          <path d={`M${r.x} ${r.y}H${r.x + r.width - tip}L${r.x + r.width} ${cy}L${r.x + r.width - tip} ${r.y + r.height}H${r.x}Z`} fill={fill} stroke={line} />
+          <T x={r.x + (r.width - tip) / 2} y={cy} anchor="middle" fill={text}>{name}</T>
+        </g>
+      );
+    }
+    case 'acceptEvent': {
+      const notch = Math.min(18, r.height / 2);
+      return (
+        <g>
+          <path d={`M${r.x} ${r.y}H${r.x + r.width}V${r.y + r.height}H${r.x}L${r.x + notch} ${cy}Z`} fill={fill} stroke={line} />
+          <T x={r.x + (r.width + notch) / 2} y={cy} anchor="middle" fill={text}>{name}</T>
+        </g>
+      );
+    }
+    case 'timeEvent':
+      return (
+        <g>
+          <path d={`M${r.x} ${r.y}H${r.x + r.width}L${r.x} ${r.y + r.height}H${r.x + r.width}Z`} fill={fill} stroke={line} />
+          <T x={cx} y={r.y + r.height + 12} anchor="middle" fill={text}>{name}</T>
+        </g>
+      );
+    case 'dataStore':
+      return (
+        <g>
+          <rect x={r.x} y={r.y} width={r.width} height={r.height} fill={fill} stroke={line} />
+          <T x={cx} y={r.y + 14} anchor="middle" fill={text}>{m?._type === 'UMLDataStoreNode' ? '«datastore»' : '«centralBuffer»'}</T>
+          <T x={cx} y={r.y + r.height / 2 + 9} anchor="middle" bold fill={text}>{name}</T>
+        </g>
+      );
     case 'object': {
       const rows = objectRows(doc, m);
       return (
@@ -391,17 +572,16 @@ export function NodeShape({ doc, layout }: { doc: Doc; layout: NodeLayout }) {
         </g>
       );
     case 'state': {
-      const acts = [
-        ...((m?.entryActivities ?? []) as string[]).map((id) => `entry / ${doc.elements[id]?.name ?? ''}`),
-        ...((m?.doActivities ?? []) as string[]).map((id) => `do / ${doc.elements[id]?.name ?? ''}`),
-        ...((m?.exitActivities ?? []) as string[]).map((id) => `exit / ${doc.elements[id]?.name ?? ''}`),
-      ];
+      const acts = stateActivities(doc, m);
+      const bands = stateRegionBands(doc, m, r);
       return (
         <g>
           <rect x={r.x} y={r.y} width={r.width} height={r.height} rx={12} fill={fill} stroke={line} />
           <T x={cx} y={r.y + 14} anchor="middle" bold fill={text}>{name}</T>
-          <line x1={r.x} x2={r.x + r.width} y1={r.y + 28} y2={r.y + 28} stroke={line} />
-          {acts.map((a, i) => <T key={i} x={r.x + 8} y={r.y + 28 + 4 + LINE_H / 2 + i * LINE_H} fill={text}>{a}</T>)}
+          <line x1={r.x} x2={r.x + r.width} y1={r.y + STATE_HEADER_H} y2={r.y + STATE_HEADER_H} stroke={line} />
+          {acts.map((a, i) => <T key={i} x={r.x + 8} y={r.y + STATE_HEADER_H + 4 + LINE_H / 2 + i * LINE_H} fill={text}>{a}</T>)}
+          {/* Orthogonal regions are separated by dashed lines. */}
+          {bands.slice(1).map((b, i) => <line key={`rg${i}`} x1={r.x} x2={r.x + r.width} y1={b.y} y2={b.y} stroke={line} strokeDasharray="6 4" />)}
         </g>
       );
     }
@@ -471,6 +651,12 @@ function headShape(kind: Head, tip: Pt, angle: number, line: string): ReactNode 
     case 'triangle': return <polygon points={pts([[-15, -8], [0, 0], [-15, 8]])} fill={PAPER} stroke={line} />;
     case 'diamond': return <polygon points={pts([[0, 0], [-9, -5.5], [-18, 0], [-9, 5.5]])} fill={PAPER} stroke={line} />;
     case 'filledDiamond': return <polygon points={pts([[0, 0], [-9, -5.5], [-18, 0], [-9, 5.5]])} fill={line} stroke={line} />;
+    case 'socket': {
+      // A half circle around the ball: the line stops 4 px short of the ball
+      // (see edges.ts), and the ball's centre lies 16 px further on.
+      const a = rot(16, -16), b = rot(16, 16);
+      return <path d={`M${a.x} ${a.y}A16 16 0 0 0 ${b.x} ${b.y}`} fill="none" stroke={line} strokeWidth={1.4} />;
+    }
     case 'cross': {
       const a = rot(-6, -6), b = rot(6, 6), c = rot(-6, 6), d = rot(6, -6);
       return (
@@ -537,6 +723,7 @@ export function DiagramDrawing({ doc, scene }: { doc: Doc; scene: Scene }) {
   return (
     <>
       {scene.nodes.map((n) => <g key={n.view._id} className="node" data-view-id={n.view._id}><NodeShape doc={doc} layout={n} /></g>)}
+      {scene.activations.map((a, i) => <rect key={`act${i}`} className="activation" x={a.x} y={a.y} width={a.width} height={a.height} fill={DEFAULT_FILL} stroke={DEFAULT_LINE} />)}
       {scene.edges.map((e) => <g key={e.view._id} className="edge" data-view-id={e.view._id}><EdgeShape layout={e} /></g>)}
     </>
   );

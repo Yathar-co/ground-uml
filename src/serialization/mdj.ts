@@ -12,7 +12,7 @@
 
 import { CONTAINMENT_FIELDS, refId, ref, type Doc, type Elem } from '../model/core';
 import { newId } from '../model/ids';
-import { formatAttribute, formatOperation } from '../model/notation';
+import { formatAttribute, formatOperation, formatTemplateParameter } from '../model/notation';
 
 export class MdjFormatError extends Error {}
 
@@ -144,8 +144,8 @@ const CLASSIFIER_VIEWS = new Set([
   'UMLClassView', 'UMLInterfaceView', 'UMLDataTypeView', 'UMLPrimitiveTypeView', 'UMLSignalView', 'UMLEnumerationView',
   'UMLActorView', 'UMLUseCaseView', 'UMLComponentView', 'UMLNodeView', 'UMLArtifactView', 'UMLCollaborationView',
 ]);
-const NAME_ONLY_VIEWS = new Set(['UMLPackageView', 'UMLModelView', 'UMLSubsystemView', 'UMLActionView', 'UMLObjectNodeView', 'UMLCommLifelineView', 'UMLPartView', 'UMLUseCaseSubjectView']);
-const NODE_LABEL_VIEWS = new Set(['UMLPseudostateView', 'UMLFinalStateView', 'UMLPortView']);
+const NAME_ONLY_VIEWS = new Set(['UMLPackageView', 'UMLModelView', 'UMLSubsystemView', 'UMLActionView', 'UMLObjectNodeView', 'UMLCommLifelineView', 'UMLPartView', 'UMLUseCaseSubjectView', 'UMLCentralBufferNodeView', 'UMLDataStoreNodeView']);
+const NODE_LABEL_VIEWS = new Set(['UMLPseudostateView', 'UMLFinalStateView', 'UMLPortView', 'UMLInputPinView', 'UMLOutputPinView']);
 const ASSOCIATION_LIKE_EDGES = new Set(['UMLAssociationView', 'UMLLinkView', 'UMLConnectorView', 'UMLCommunicationPathView']);
 const LABELLED_EDGES = new Set([
   'UMLGeneralizationView', 'UMLDependencyView', 'UMLRealizationView', 'UMLInterfaceRealizationView', 'UMLComponentRealizationView',
@@ -288,6 +288,7 @@ const FEATURE_COMPARTMENTS: [string, string, string, (doc: Doc, f: Elem) => stri
   ['attributeCompartment', 'attributes', 'UMLAttributeView', (doc, f) => formatAttribute(doc, f, true)],
   ['operationCompartment', 'operations', 'UMLOperationView', (doc, f) => formatOperation(doc, f, true)],
   ['enumerationLiteralCompartment', 'literals', 'UMLEnumerationLiteralView', (_d, f) => String(f.name ?? '')],
+  ['templateParameterCompartment', 'templateParameters', 'UMLTemplateParameterView', (doc, f) => formatTemplateParameter(doc, f)],
   ['slotCompartment', 'slots', 'UMLSlotView', (_d, f) => `${f.name ?? ''} = ${f.value ?? ''}`],
 ];
 

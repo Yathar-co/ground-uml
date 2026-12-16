@@ -88,8 +88,11 @@ export const DIAGRAM_TYPES: DiagramTypeDef[] = [
   {
     type: 'UMLClassDiagram', label: 'Class Diagram', defaultName: 'ClassDiagram', category: 'structural', icon: 'classDiagram',
     palette: [
-      { title: 'Classifiers', tools: [CLASS, INTERFACE, ENUMERATION, DATATYPE, PACKAGE] },
-      { title: 'Relationships', tools: [ASSOCIATION, DIRECTED_ASSOCIATION, AGGREGATION, COMPOSITION, GENERALIZATION, REALIZATION, DEPENDENCY] },
+      { title: 'Classifiers', tools: [CLASS, INTERFACE, ENUMERATION, DATATYPE, t('UMLPrimitiveType', 'Primitive Type', 'node', 'dataType'), t('UMLSignal', 'Signal', 'node', 'signal'), PACKAGE] },
+      {
+        title: 'Relationships',
+        tools: [ASSOCIATION, DIRECTED_ASSOCIATION, AGGREGATION, COMPOSITION, t('UMLAssociationClass', 'Association Class', 'edge', 'associationClass'), GENERALIZATION, REALIZATION, DEPENDENCY],
+      },
       COMMON,
     ],
   },
@@ -153,6 +156,15 @@ export const DIAGRAM_TYPES: DiagramTypeDef[] = [
           t('UMLSwimlane', 'Swimlane', 'node', 'swimlane'),
         ],
       },
+      {
+        title: 'Events & Data',
+        tools: [
+          t('UMLSendSignalAction', 'Send Signal', 'node', 'sendSignal'), t('UMLAcceptEventAction', 'Accept Event', 'node', 'acceptEvent'),
+          t('UMLAcceptTimeEventAction', 'Time Event', 'node', 'timeEvent'), t('UMLInputPin', 'Input Pin', 'node', 'pin'),
+          t('UMLOutputPin', 'Output Pin', 'node', 'pin'), t('UMLCentralBufferNode', 'Central Buffer', 'node', 'dataStore'),
+          t('UMLDataStoreNode', 'Data Store', 'node', 'dataStore'),
+        ],
+      },
       { title: 'Flows', tools: [CONTROL_FLOW, OBJECT_FLOW] },
       COMMON,
     ],
@@ -166,6 +178,13 @@ export const DIAGRAM_TYPES: DiagramTypeDef[] = [
           t('UMLInitialState', 'Initial State', 'node', 'initial'), t('UMLFinalState', 'Final State', 'node', 'final'),
           t('UMLState', 'State', 'node', 'state'), t('UMLChoice', 'Choice', 'node', 'decision'),
           t('UMLHistoryState', 'History', 'node', 'history'), t('UMLJunction', 'Junction', 'node', 'junction'),
+        ],
+      },
+      {
+        title: 'Advanced',
+        tools: [
+          t('UMLDeepHistoryState', 'Deep History', 'node', 'history'), t('UMLForkState', 'Fork', 'node', 'fork'), t('UMLJoinState', 'Join', 'node', 'fork'),
+          t('UMLEntryPoint', 'Entry Point', 'node', 'entryPoint'), t('UMLExitPoint', 'Exit Point', 'node', 'exitPoint'), t('UMLTerminate', 'Terminate', 'node', 'terminate'),
         ],
       },
       { title: 'Transitions', tools: [TRANSITION] },

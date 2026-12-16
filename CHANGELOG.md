@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+Advanced UML modelling, on top of the basics.
+
+- **Class diagrams:**
+  - Template parameters (generics), shown in the dashed box on the class.
+  - Constraints in braces under the name.
+  - Tagged values on any element.
+  - Property strings: `{readOnly}`, `{ordered}`, `{unique}`, `{id}` and `{query}`, typed or ticked.
+  - New element types: primitive types, signals, and an Association Class tool.
+- **Interfaces:** can be drawn as a ball. Realizations are provided interfaces and dependencies get a socket.
+- **State machines:**
+  - Composite states (states drawn inside a state become its substates).
+  - Orthogonal regions.
+  - Entry, do and exit behaviours.
+  - Fork, join, entry and exit points, deep history and terminate.
+- **Activities:**
+  - Send-signal, accept-event and time-event actions.
+  - Input and output pins on actions.
+  - Central buffer and data store nodes.
+- **Sequence diagrams:** activation bars are worked out from calls and replies.
+- **Validation:** new rules for leaf classes, composition multiplicity, unguarded decisions, fork/join arity, abstract instances, template parameters, empty constraints and more.
+- **Example:** a new example project (`?example=advanced` on the website) uses all of the above.
+
 ## 1.1.0
 
 The native side of GroundUML is rewritten in Rust (Tauri). The editor is unchanged, and so are its features and files.

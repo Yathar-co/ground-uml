@@ -35,7 +35,7 @@ export const CONTAINMENT_FIELDS = new Set<string>([
   'ownedViews', 'subViews', 'end1', 'end2', 'slots', 'ports', 'extensionPoints',
   'participants', 'messages', 'fragments', 'operands',
   'regions', 'vertices', 'transitions', 'connections', 'triggers', 'effects', 'entryActivities', 'doActivities', 'exitActivities',
-  'nodes', 'edges', 'groups', 'qualifiers', 'tags',
+  'nodes', 'edges', 'groups', 'qualifiers', 'tags', 'inputs', 'outputs',
 ]);
 
 /** Containment fields that hold a single child rather than a list. */
@@ -189,7 +189,7 @@ export function moveChild(doc: Doc, childId: string, newParentId: string, field:
 // ---- Removal with referential integrity ------------------------------------
 
 const VIEW_REF_FIELDS = ['model', 'head', 'tail'];
-const RELATIONSHIP_END_FIELDS = ['source', 'target'];
+const RELATIONSHIP_END_FIELDS = ['source', 'target', 'classSide', 'associationSide'];
 const END_TYPES = /End$/; // UMLAssociationEnd, UMLLinkEnd, UMLConnectorEnd
 
 /**

@@ -26,7 +26,7 @@
     "dmg": "bash scripts/make-dmg.sh",
     "dmg:background": "node scripts/render-dmg-background.mjs",
     "site:images": "node scripts/render-site-images.mjs",
-    "site:example": "node scripts/make-example.mjs"
+    "site:example": "node scripts/make-example.mjs && node scripts/make-advanced-example.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

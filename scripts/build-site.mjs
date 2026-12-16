@@ -61,7 +61,7 @@ ${pages.filter((p) => p !== '404.html').map((p) => `  <url><loc>${siteUrl}${p ==
 </urlset>
 `);
 
-for (const f of ['index.html', 'features.html', 'docs.html', 'download.html', 'faq.html', '404.html', 'styles.css', 'site.js', 'assets/screenshot.jpg', 'assets/og.png', 'examples/library.mdj', 'app/index.html', 'app/sw.js', 'app/manifest.webmanifest']) {
+for (const f of ['index.html', 'features.html', 'docs.html', 'download.html', 'faq.html', '404.html', 'styles.css', 'site.js', 'assets/screenshot.jpg', 'assets/og.png', 'examples/library.mdj', 'examples/advanced.mdj', 'app/index.html', 'app/sw.js', 'app/manifest.webmanifest']) {
   if (!fs.existsSync(path.join(out, f))) throw new Error(`Website build is missing ${f}`);
 }
 console.log(`Website built in ${path.relative(root, out)}/ (${pages.length} pages) for ${siteUrl}`);

@@ -32,16 +32,16 @@
           <button class="filter" type="button" data-filter="interaction" aria-pressed="false">Interaction</button>
         </div>
         <div class="types">
-          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Class</h3><p>Classes, interfaces, enumerations, data types and every relationship: association, aggregation, composition, generalization, realization, dependency.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Class</h3><p>Classes, interfaces, enumerations, data types, primitive types, signals and every relationship, including association classes.</p></article>
           <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Package</h3><p>Organise large models into nested packages and the dependencies between them.</p></article>
           <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Object</h3><p>Snapshots of instances with slot values and links.</p></article>
           <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Composite Structure</h3><p>Parts, ports and connectors inside a classifier.</p></article>
-          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Component</h3><p>Components, interfaces and the dependencies that wire them together.</p></article>
+          <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Component</h3><p>Components and their provided and required interfaces, drawn as ball and socket.</p></article>
           <article class="type spot tilt reveal" data-group="structure"><span class="type-tag">Structure</span><h3>Deployment</h3><p>Nodes and the artifacts deployed on them.</p></article>
           <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>Use Case</h3><p>Actors, use cases, subjects, include and extend.</p></article>
-          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>Activity</h3><p>Actions, decisions, forks, object nodes, control and object flows, swimlanes.</p></article>
-          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>State Machine</h3><p>States, initial and final states, choices, junctions, history and transitions.</p></article>
-          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Sequence</h3><p>Lifelines, synchronous, asynchronous, reply, create and delete messages, combined fragments.</p></article>
+          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>Activity</h3><p>Actions with pins, send-signal, accept-event and time-event actions, decisions, forks, data stores, swimlanes.</p></article>
+          <article class="type spot tilt reveal" data-group="behaviour"><span class="type-tag behaviour">Behaviour</span><h3>State Machine</h3><p>Composite and orthogonal states, entry/do/exit behaviours, fork and join, entry and exit points, deep history, terminate.</p></article>
+          <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Sequence</h3><p>Lifelines, every kind of message, combined fragments and automatic activation bars.</p></article>
           <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Communication</h3><p>Objects and numbered messages along links.</p></article>
           <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Timing</h3><p>State changes of lifelines along a timeline.</p></article>
           <article class="type spot tilt reveal" data-group="interaction"><span class="type-tag interaction">Interaction</span><h3>Interaction Overview</h3><p>Activity-style flow between interactions.</p></article>
@@ -75,6 +75,51 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="advanced" class="section">
+      <div class="wrap">
+        <p class="kicker reveal">Advanced modelling</p>
+        <h2 class="reveal">Past the basics,<br /><span class="dim">the UML you’d actually use.</span></h2>
+        <div class="bento">
+          <article class="card spot tilt reveal span-2">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="13" /><path d="M13 3h8v7h-4" stroke-dasharray="2 2" /></svg></div>
+            <h3>Generics &amp; constraints</h3>
+            <p>Template parameters such as <code>Repository&lt;T: Entity&gt;</code> in the dashed box, <code>{total &gt;= 0}</code> constraints under the name, <code>{readOnly, id}</code>, <code>{ordered, unique}</code> and <code>{query}</code> property strings, and tagged values on any element.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 18h18M12 18V9" stroke-dasharray="2 2" /><rect x="7" y="3" width="10" height="6" /></svg></div>
+            <h3>Association classes</h3>
+            <p>One tool draws the association, its class and the dashed link between them.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M2 12h6M22 12h-4M17 5a8 8 0 0 1 0 14" /></svg></div>
+            <h3>Ball &amp; socket</h3>
+            <p>Show any interface as a ball. Realizations become provided interfaces, dependencies required ones.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4" /><path d="M3 12h18" stroke-dasharray="2 2" /></svg></div>
+            <h3>Hierarchical states</h3>
+            <p>Draw states inside states. Add regions for concurrency, then use fork, join, entry and exit points, deep history and terminate.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 6h12l4 6-4 6H3z" /></svg></div>
+            <h3>Events &amp; data in activities</h3>
+            <p>Send-signal, accept-event and time-event actions, input and output pins, central buffers and data stores.</p>
+          </article>
+          <article class="card spot tilt reveal">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M6 3v18M18 3v18" stroke-dasharray="2 2" /><rect x="15.5" y="7" width="5" height="9" /><path d="M6 8h9" /></svg></div>
+            <h3>Activation bars</h3>
+            <p>Sequence diagrams work out activations from calls and replies, with nothing to place by hand.</p>
+          </article>
+          <article class="card spot tilt reveal span-2">
+            <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.2 8 9 4.6-.8 8-4.5 8-9V6z" /><path d="m9 12 2 2 4-4" /></svg></div>
+            <h3>Model checks that know UML</h3>
+            <p>Validation flags specialized leaf classes, compositions whose part could have two owners, unguarded decision branches, forks and joins with the wrong number of flows, instances of abstract classes, static abstract operations and more.</p>
+          </article>
+        </div>
+        <p class="reveal center-link"><a class="btn btn-ghost" href="app/?example=advanced">Open the advanced example <svg class="i" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 10h10m0 0-4-4m4 4-4 4" /></svg></a></p>
       </div>
     </section>
 

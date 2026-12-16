@@ -86,6 +86,14 @@ again on the next launch.
 
 **Diagrams.** All 13 diagram types are supported: Class, Package, Object, Composite Structure, Component, Deployment, Use Case, Sequence, Communication, Activity, State Machine, Timing and Interaction Overview. Every toolbox tool creates a real model element or relationship.
 
+**Advanced modelling.**
+- Generic classes with template parameters, constraints, tagged values, and `{readOnly}` / `{ordered}` / `{unique}` / `{id}` / `{query}` property strings.
+- Association classes, primitive types, signals, and ball-and-socket interfaces.
+- Composite and orthogonal states with entry/do/exit behaviours, fork and join, entry and exit points, deep history and terminate.
+- Send-signal, accept-event and time-event actions, input and output pins, central buffers and data stores.
+- Sequence diagrams draw activation bars automatically.
+- Try it in the browser with the advanced example: <https://yathar-co.github.io/ground-uml/app/?example=advanced>.
+
 **Editing.**
 - Create elements by clicking or dragging on the canvas with a tool, or by dragging a tool from the toolbox.
 - Drag an existing element from the explorer onto a diagram to show it there.
@@ -99,7 +107,7 @@ again on the next launch.
 **Model.**
 - The Model Explorer can rename, delete, add elements, features and diagrams, and move elements by dragging them onto packages.
 - The Properties inspector edits names, stereotypes, visibility, abstract/static flags, attributes, operations with parameters, literals, association ends (role, multiplicity, navigability, aggregation), message kinds, guards, triggers and effects, styles and documentation.
-- Validation (F9) checks names, duplicates, relationship ends, multiplicities, generalization cycles and structural integrity.
+- Validation (F9) checks names, duplicates, relationship ends, multiplicities, generalization cycles and structural integrity, plus UML rules: leaf classes, composition multiplicity, unguarded decisions, fork/join flows, abstract instances and template parameters.
 
 **History and clipboard.**
 - Undo and redo cover every model change, and the menu names the change being undone.
