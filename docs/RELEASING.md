@@ -4,7 +4,7 @@
 
 1. Update `version` in `package.json` and `src-tauri/Cargo.toml`, and add an entry to `CHANGELOG.md`.
 2. Run `npm run release:check`. It covers types, lint, the editor build, unit tests, the Rust tests and the end-to-end test.
-3. Commit, then tag and push: `git tag v1.1.0 && git push origin main --tags`.
+3. Commit, then tag and push: `git tag v1.2.0 && git push origin main --tags`.
 4. The **Release** workflow builds the installers and attaches them to a draft GitHub release:
    - macOS `.dmg` for Apple silicon and for Intel
    - Windows `-setup.exe` and `.msi`

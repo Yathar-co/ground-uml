@@ -1,6 +1,6 @@
 [package]
 name = "grounduml"
-version = "1.1.0"
+version = "1.2.0"
 description = "A desktop UML modelling application with StarUML-compatible .mdj files"
 authors = ["GroundUML contributors"]
 license = "MIT"
